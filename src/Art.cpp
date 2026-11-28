@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <vector>
+#include <thread>
 
 using juce::Colour;
 using juce::Image;
@@ -28,14 +29,23 @@ namespace fk_art {
 /* the lacquer: near black with a cool cast, lit from above; the long soft reflections of a showroom's light boxes
  * lie across it (one broad diagonal band, a narrow bright one, a horizon line near the top like a car's hood);
  * in the paint a sparse metallic fleck; the edges fall off */
+static void rowsInBands(int H, const std::function<void(int, int)> &fn)
+{
+    int n = (int)std::max(1u, std::min(16u, std::thread::hardware_concurrency()));
+    std::vector<std::thread> th;
+    for (int i = 0; i < n; i++) th.emplace_back([&fn, H, i, n] { fn(H * i / n, H * (i + 1) / n); });
+    for (auto &t : th) t.join();
+}
+
 Image lacquer(int w, int h)
 {
     Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
     const int W = img.getWidth(), H = img.getHeight();
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
-    Rng rng(0xC0FFEEu);
     const float aspect = (float)w / (float)h;
-    for (int y = 0; y < H; y++) {
+    rowsInBands(H, [&](int y0, int y1) {
+    for (int y = y0; y < y1; y++) {
+        Rng rng(0xC0FFEEu ^ ((juce::uint32)y * 2654435761u));
         float fy = (float)y / (float)H;
         for (int x = 0; x < W; x++) {
             float fx = (float)x / (float)W;
@@ -53,6 +63,7 @@ Image lacquer(int w, int h)
             bd.setPixelColour(x, y, Colour(clamp8(v), clamp8(v + 0.6f), clamp8(v * 1.08f + 1.8f)));
         }
     }
+    });
     return img;
 }
 

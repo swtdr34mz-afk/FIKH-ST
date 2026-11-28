@@ -18,7 +18,7 @@ set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 add_library(fikh_core_r STATIC ${R}/dsp/fikh_core.c)
 target_include_directories(fikh_core_r PUBLIC ${R}/dsp)
 target_compile_options(fikh_core_r PRIVATE -O2 -ffp-contract=off)
-set(FK_SRC ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Engine.cpp)
+set(FK_SRC ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Render3D.cpp ${R}/src/Engine.cpp)
 set(FK_DEFS
     JucePlugin_Name="FIKH-ST" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0

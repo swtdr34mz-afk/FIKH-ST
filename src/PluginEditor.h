@@ -105,6 +105,7 @@ public:
     juce::Colour lamp;
     int radioValue;
     bool small = false;
+    static constexpr float PAD = 10.0f;      /* (room around it for the bezel's shadow and the light it leaks) */
 };
 
 /* the dot-matrix display: the algorithm (or the control being turned), and the output's trace */
@@ -117,6 +118,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
 private:
     Panel &panel;
+    juce::Image grid;
 };
 
 /* the scanner: red lamps behind smoked glass, the light sweeping to and fro while FIKH-ST sounds */
@@ -142,6 +144,7 @@ public:
 private:
     Panel &panel;
     int param;
+    juce::Image grid;
 };
 
 /* the VOL meters: left and right, red lamps; the last lamp is the clip */

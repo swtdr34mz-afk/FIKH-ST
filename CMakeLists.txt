@@ -81,6 +81,7 @@ target_sources(FikhSt PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
+    src/Render3D.cpp
     src/Engine.cpp)
 
 target_include_directories(FikhSt PRIVATE dsp src)

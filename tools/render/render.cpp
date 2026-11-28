@@ -4,12 +4,28 @@
  * a while first, so the scanner, the meters and the trace are alive.
  *   fkst_render out.png [algorithm 1..22] [scale] [seconds of sound, 0 = silent] [touch: a parameter's index]   */
 #include "../../src/PluginEditor.h"
+#include "../../src/Render3D.h"
 #include <iostream>
 
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     juce::String out = argc > 1 ? argv[1] : "panel.png";
+    if (out == "--parts") {                    /* the hardware alone, large: fkst_render --parts parts.png */
+        juce::Image im(juce::Image::RGB, 3 * 76 * 4 + 60, 116 * 4 + 260, true);
+        {
+            juce::Graphics g(im);
+            g.fillAll(juce::Colour(0xff121316));
+            for (int p = 0; p < 3; p++) g.drawImageAt(fk_3d::toggle(p, 100, 150, 2.0f), p * 220, 0);
+            g.drawImageAt(fk_3d::button(96, 40, juce::Colour(0xffffae1f), true, 4.0f), 0, 116 * 4);
+            g.drawImageAt(fk_3d::button(96, 40, juce::Colour(0xffff2a14), false, 4.0f), 480, 116 * 4);
+        }
+        juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 2 ? argv[2] : "parts.png");
+        f.deleteFile();
+        juce::FileOutputStream os(f);
+        juce::PNGImageFormat().writeImageToStream(im, os);
+        return 0;
+    }
     int algo = argc > 2 ? juce::String(argv[2]).getIntValue() : 1;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
     float secs = argc > 4 ? juce::String(argv[4]).getFloatValue() : 1.5f;
