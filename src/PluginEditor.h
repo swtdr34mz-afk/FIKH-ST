@@ -61,6 +61,7 @@ public:
     float diameter() const;
     juce::Point<float> centre() const { return getBounds().getCentre().toFloat(); }
     Size size;
+    float use = 0.3f;                        /* how much it gets turned (its wear) */
     bool bipolar = false, stepped = false;
     int steps = 0;
 private:
@@ -105,6 +106,7 @@ public:
     juce::Colour lamp;
     int radioValue;
     bool small = false;
+    float use = 0.0f;                        /* how much it gets pressed: its cap polished, its print rubbed */
     static constexpr float PAD = 10.0f;      /* (room around it for the bezel's shadow and the light it leaks) */
 };
 
@@ -158,6 +160,14 @@ private:
     Panel &panel;
 };
 
+class Light : public juce::Component
+{
+public:
+    Light() { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &g) override { if (img.isValid()) g.drawImage(img, getLocalBounds().toFloat()); }
+    juce::Image img;
+};
+
 class Grime : public juce::Component
 {
 public:
@@ -189,6 +199,7 @@ private:
     Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
     Meters meters{ *this };
     Grime grime;
+    Light light;
     juce::Image face, console, tag;
     double lastTime = 0;
     Knob *knob(int param, const char *label, Knob::Size s, int x, int y);

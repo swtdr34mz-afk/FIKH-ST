@@ -46,6 +46,17 @@ V env0(V r)
     c = c + V{ 1.6f, 1.62f, 1.68f } * smooth(0.80f, 0.90f, dot(r, norm({ -0.85f, -0.25f, 0.45f })));
     c = c + V{ 1.1f, 1.12f, 1.18f } * smooth(0.90f, 0.96f, dot(r, norm({ 0.9f, -0.15f, 0.4f })));
     c = c + V{ 0.32f, 0.32f, 0.34f } * smooth(0.6f, 1.0f, r.z);
+    {   /* a window high to the left, in front: a rectangle of light, crisp; it shows in the gloss here and there */
+        V wn = norm({ -0.32f, -0.42f, 0.85f });
+        V ux = norm({ 0.94f, 0.0f, 0.35f }), uy = norm({ 0.1f, 0.9f, 0.42f });
+        float dw = dot(r, wn);
+        if (dw > 0.0f) {
+            float a = dot(r, ux) / dw, b = dot(r, uy) / dw;
+            float inside = smooth(0.0f, 0.02f, 0.16f - std::abs(a)) * smooth(0.0f, 0.02f, 0.10f - std::abs(b));
+            float bars = 0.75f + 0.25f * smooth(0.0f, 0.006f, std::abs(a) - 0.008f);   /* its mullion */
+            c = c + V{ 1.0f, 1.0f, 1.03f } * (2.6f * inside * bars);
+        }
+    }
     float strip = std::exp(-std::pow((r.y + 0.30f) / 0.05f, 2.0f)) * smooth(-0.2f, 0.4f, r.z);   /* the long strip light */
     c = c + V{ 0.9f, 0.92f, 0.95f } * (0.8f * strip);
     float fl = smooth(0.1f, 0.7f, r.y);
@@ -54,7 +65,7 @@ V env0(V r)
 }
 
 /* ---------------------------------------------------------------------------------- toggle --- */
-enum { M_NONE, M_CHROME, M_NICKEL, M_STEEL, M_HOLE };
+enum { M_NONE, M_CHROME, M_NICKEL, M_STEEL, M_HOLE, M_SKIRT, M_GLOSS };
 struct Hit { float d; int m; };
 
 float sdCylZ(V p, float r, float z0, float z1)
@@ -177,6 +188,79 @@ V shadeToggle(const ToggleScene &s, V p, V rd, int m)
     default:
         return V{ 0.004f, 0.004f, 0.005f };
     }
+}
+
+
+/* ------------------------------------------------------------------------------------ knob --- */
+/* a knob: a knurled black skirt, a thin polished chrome ring on it, a cap of glossy black (a clear coat over
+ * black, slightly domed, its edge rounded); its soft shadow on the panel. R: the skirt's radius */
+struct KnobScene {
+    float R;
+    Hit map(V p) const
+    {
+        Hit h{ 1e9f, M_NONE };
+        auto take = [&](float d, int m) { if (d < h.d) h = { d, m }; };
+        const float h1 = 0.34f * R, h2 = 0.50f * R, rr = std::sqrt(p.x * p.x + p.y * p.y);
+        float ang = std::atan2(p.y, p.x);
+        /* the skirt: knurled, its top edge chamfered */
+        const float N = std::round(R * 1.55f);
+        float kn = 0.016f * R * std::max(0.0f, std::cos(ang * N)) - 0.008f * R;
+        float sk = sdCylZ(p, R + kn, 0.0f, h1) * 0.85f;
+        sk = std::max(sk, (rr - (R + 0.04f * R) + (p.z - h1)) * 0.7071f);
+        take(sk, M_SKIRT);
+        /* the chrome ring: a rounded band at the skirt's top */
+        float q = std::sqrt((rr - 0.775f * R) * (rr - 0.775f * R) + (p.z - h1 - 0.015f * R) * (p.z - h1 - 0.015f * R)) - 0.045f * R;
+        take(q, M_CHROME);
+        /* the cap: a short cylinder, rounded edge, a gentle dome */
+        const float rc = 0.73f * R, e = 0.07f * R;
+        float dome = h2 + 0.09f * R * (1.0f - std::min(1.0f, (rr * rr) / (rc * rc)));
+        float dx = rr - (rc - e), dz = p.z - (dome - e);
+        float capd;
+        if (dx > 0.0f && dz > 0.0f) capd = std::sqrt(dx * dx + dz * dz) - e;
+        else capd = std::max(rr - rc, p.z - dome);
+        capd = std::max(capd, h1 - 0.02f * R - p.z);
+        take(capd * 0.9f, M_GLOSS);
+        return h;
+    }
+    V normal(V p) const
+    {
+        const float e = 0.0025f * R;
+        V k1{ 1, -1, -1 }, k2{ -1, -1, 1 }, k3{ -1, 1, -1 }, k4{ 1, 1, 1 };
+        return norm(k1 * map(p + k1 * e).d + k2 * map(p + k2 * e).d + k3 * map(p + k3 * e).d + k4 * map(p + k4 * e).d);
+    }
+    float shadow(V o, V d) const
+    {
+        float res = 1.0f, t = 0.05f;
+        for (int i = 0; i < 40 && t < 3.0f * R; i++) {
+            float hh = map(o + d * t).d;
+            if (hh < 0.001f) return 0.0f;
+            res = std::min(res, 6.0f * hh / t);
+            t += std::clamp(hh, 0.03f, R * 0.2f);
+        }
+        return clamp01(res);
+    }
+};
+
+V shadeKnob(const KnobScene &s, V p, V rd, int m)
+{
+    V n = s.normal(p);
+    float sh = s.shadow(p + n * 0.02f, KEY);
+    float dif = std::max(0.0f, dot(n, KEY)) * sh;
+    V hv = norm(KEY - rd);
+    V r = refl(rd, n);
+    float fres = 0.04f + 0.96f * std::pow(1.0f - std::max(0.0f, dot(n, rd * -1.0f)), 5.0f);
+    if (m == M_CHROME)
+        return mul(env(r), V{ 0.93f, 0.95f, 0.98f }) * 0.9f + V{ 1, 1, 1 } * (2.0f * std::pow(std::max(0.0f, dot(n, hv)), 120.0f) * sh);
+    if (m == M_GLOSS) {                                                 /* black under a clear coat */
+        V c = V{ 0.012f, 0.012f, 0.014f } * (0.4f + dif);
+        return c + env(r) * (0.06f + 0.9f * fres) + V{ 1, 1, 1 } * (1.6f * std::pow(std::max(0.0f, dot(n, hv)), 200.0f) * sh);
+    }
+    /* the skirt: black plastic, satin: its ridges catch the light */
+    V c = V{ 0.025f, 0.025f, 0.028f } * (0.3f + 1.4f * dif);
+    V ev{ 0, 0, 0 };
+    const V j[3] = { { 0.15f, 0.05f, 0 }, { -0.12f, 0.1f, 0.03f }, { 0.02f, -0.15f, 0.05f } };
+    for (auto &q : j) ev = ev + env(norm(r + q));
+    return c + ev * (0.05f + 0.3f * fres) + V{ 1, 1, 1 } * (0.35f * std::pow(std::max(0.0f, dot(n, hv)), 24.0f) * sh);
 }
 
 static std::map<long, Image> *cache = nullptr;
@@ -370,6 +454,63 @@ Image button(float w, float h, Colour lamp, bool lit, float scale)
                         }
                     }
                     ar += tone(c.x); ag += tone(c.y); ab += tone(c.z); aa += 1.0f;
+                }
+            const float n = (float)(SS * SS);
+            float A = aa / n;
+            if (A <= 0.0f) continue;
+            bd.setPixelColour(px, py, Colour::fromFloatRGBA(std::min(1.0f, ar / n / A), std::min(1.0f, ag / n / A), std::min(1.0f, ab / n / A), std::min(1.0f, A)));
+        }
+    });
+    (*cache)[key] = img;
+    return img;
+}
+
+Image knob(float d, float scale)
+{
+    long key = 4000000000L + (long)std::lround(d * 10.0f) * 100L + (long)std::lround(scale * 10.0f);
+    if (auto *im = cached(key)) return *im;
+    KnobScene s;
+    s.R = d * 0.5f;
+    const float size = d + 30.0f;
+    const int W = (int)std::lround(size * scale);
+    Image img(Image::ARGB, W, W, true);
+    const V rd = norm({ 0.0f, 0.10f, -1.0f });
+    const float Z0 = d * 1.2f;
+    Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+    parallelRows(W, [&](int y0, int y1) {
+    for (int py = y0; py < y1; py++)
+        for (int px = 0; px < W; px++) {
+            float cxu = ((float)px + 0.5f) / scale - size * 0.5f, cyu = ((float)py + 0.5f) / scale - size * 0.5f;
+            float far_ = 1e9f;
+            for (float zz : { 0.0f, 0.25f * d, 0.5f * d }) far_ = std::min(far_, s.map(V{ cxu, cyu - 0.1f * zz, zz }).d);
+            const int SS = far_ > 3.0f ? 1 : 2;
+            float ar = 0, ag = 0, ab = 0, aa = 0;
+            for (int sy = 0; sy < SS; sy++)
+                for (int sx = 0; sx < SS; sx++) {
+                    float ux = ((float)px + ((float)sx + 0.5f) / SS) / scale - size * 0.5f;
+                    float uy = ((float)py + ((float)sy + 0.5f) / SS) / scale - size * 0.5f;
+                    V o{ ux, uy + rd.y / rd.z * Z0, Z0 };
+                    float t = 0.0f;
+                    bool hit = false;
+                    int m = M_NONE;
+                    V p = o;
+                    for (int i = 0; i < 140; i++) {
+                        p = o + rd * t;
+                        if (p.z < 0.0f) break;
+                        Hit hh = s.map(p);
+                        if (hh.d < 0.0015f * d) { hit = true; m = hh.m; break; }
+                        t += hh.d * 0.9f;
+                    }
+                    if (hit) {
+                        V c = shadeKnob(s, p, rd, m);
+                        ar += tone(c.x); ag += tone(c.y); ab += tone(c.z); aa += 1.0f;
+                    } else {
+                        V q{ ux, uy, 0.02f };
+                        float vis = s.shadow(q, KEY);
+                        float dd = s.map(q).d;
+                        float a = clamp01((1.0f - vis) * 0.66f + 0.5f * std::exp(-std::max(0.0f, dd) / (0.05f * d)));
+                        aa += a;
+                    }
                 }
             const float n = (float)(SS * SS);
             float A = aa / n;

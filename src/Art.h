@@ -13,8 +13,12 @@ constexpr float SCALE = 2.0f;
 
 juce::Image lacquer(int w, int h);                  /* the main face: glossy black, the reflections of a studio */
 juce::Image dashboard(int w, int h);                /* the console below: matte, a fine grain */
-juce::Image knob(float diameter, juce::uint32 variant);   /* without its pointer; each variant its own wear */
-juce::Image grime(int w, int h, float scale, juce::uint32 seed);
+juce::Image knobWear(float diameter, juce::uint32 variant, float use);   /* over the rendered knob: each its own scuffs, prints, dust */
+/* where the hands go: a control and how much it gets used (0..1) */
+struct UseSpot { juce::Point<float> c; float r; float use; bool toggle = false; };
+juce::Image grime(int w, int h, float scale, juce::uint32 seed, const std::vector<UseSpot> &spots);
+juce::Image light(int w, int h, float scale);   /* light falling in from the top right, a few motes of dust in it */
+void dustSpecks(juce::Graphics &g, juce::Rectangle<float> r, int n, juce::uint32 seed);   /* a few specks on glass */
 void releaseCaches();
 
 void chrome(juce::Graphics &g, juce::Rectangle<float> r, float radius, bool vertical = false);   /* a trim strip */

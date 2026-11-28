@@ -5,10 +5,17 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.1.1
+- The knobs are now rendered in 3D like the toggles and buttons: a knurled black skirt, a polished chrome ring, a domed glossy black cap in which a window's light shows here and there.
+- Wear where hands go: the knurl rubbed shiny and the cap dulled on the knobs that get turned most (MORPH, FIELD, SEED, SCAN …), prints and fine turning marks in the lacquer around them, nail marks at the toggles, the print on HOLD and DICE rubbed thin, a sheen where the palms rest on the console.
+- A few specks of dust that catch the light, on the lacquer, the display, the windows and the scanner's lens.
+- Soft light falling in from the top right, with a few motes of dust in it.
+- The dust and smudges lie on the lacquer, under the knobs and the hardware, no longer over them.
+
 ## 0.1.0
 - First version: the FM-1 mod FIKH-S as a plugin, with the same sound core. 22 algorithms in three banks, the DUNGEON / REFLEKTA / DISPERSOR processor with its frequency shifter, the ambient reverb with DREAM, DARK, RISE, LIGHT and RAIN.
 - Every control on the panel at once (no pages): the generator left, the processor right, SEED, SCAN and FIELD in the middle, below them the VCA and motion, HOLD, FREEZE, DICE, INIT, eight snapshots, VOL meters and the reverb.
 - The algorithm with two bat toggles and three bank lamps, as on the module; or from a list on the display, or the DAW's programs. Each algorithm keeps its own knob positions; TIME GLOBAL for one TIME for all.
-- The panel: an 80s night-drive dashboard. Black lacquer, chrome, a red scanner sweeping while it sounds, knobs ringed with red lamps, a dot-matrix display with the output's trace; dust, prints and fine scratches, every knob a little different.
+- The panel: an 80s night-drive dashboard. Black lacquer, chrome, a red scanner sweeping while it sounds. The hardware is rendered in 3D, not drawn: knurled knobs with a chrome ring and a glossy black cap, ringed with red lamps; chrome bat toggles on hex nuts; push buttons of translucent tinted plastic, lit from behind. A dot-matrix display of real red lamps with the output's trace. Dust, prints and fine scratches on the lacquer, every knob a little different.
 - Right click on any control: the DAW's menu (MIDI learn, automation). Mod wheel on MORPH, CC 74 on FIELD, both around the knob.
 - VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.
