@@ -5,6 +5,8 @@
 #include <cstring>
 #include <algorithm>
 
+static constexpr double PI_D = 3.14159265358979323846;
+
 enum { C_ALGO, C_ON, C_OFF, C_BEND, C_HOLD, C_FREEZE, C_ALLOFF };
 
 std::mutex &FikhEngine::coreLock()
@@ -63,8 +65,8 @@ void FikhEngine::setSampleRate(double sr)
     kernel.assign((size_t)(TAPS * RES + 2), 0.0f);
     for (int i = 0; i <= TAPS * RES + 1; i++) {
         double x = (double)i / RES;
-        double s = x == 0.0 ? 1.0 : std::sin(M_PI * cutoff * x) / (M_PI * cutoff * x);
-        double w = x >= TAPS ? 0.0 : (x == 0.0 ? 1.0 : std::sin(M_PI * x / TAPS) / (M_PI * x / TAPS));
+        double s = x == 0.0 ? 1.0 : std::sin(PI_D * cutoff * x) / (PI_D * cutoff * x);
+        double w = x >= TAPS ? 0.0 : (x == 0.0 ? 1.0 : std::sin(PI_D * x / TAPS) / (PI_D * x / TAPS));
         kernel[(size_t)i] = (float)(s * w * cutoff);
     }
     pos = (double)made;
