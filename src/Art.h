@@ -13,7 +13,7 @@ constexpr float SCALE = 2.0f;
 
 juce::Image lacquer(int w, int h);                  /* the main face: glossy black, the reflections of a studio */
 juce::Image dashboard(int w, int h);                /* the console below: matte, a fine grain */
-juce::Image knob(float diameter, juce::uint32 variant);   /* without its pointer; each variant its own wear */
+juce::Image knobWear(float diameter, juce::uint32 variant);   /* over the rendered knob: each its own scuffs, prints, dust */
 juce::Image grime(int w, int h, float scale, juce::uint32 seed);
 void releaseCaches();
 

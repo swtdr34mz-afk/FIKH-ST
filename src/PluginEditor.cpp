@@ -109,7 +109,7 @@ float Knob::diameter() const
 void Knob::paint(juce::Graphics &g)
 {
     const float d = diameter(), R = d * 0.5f;
-    const float cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f - 2.0f;
+    const float cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
     const float v = value();
     const float a = -0.75f * PI + 1.5f * PI * v;
     /* the lamp ring */
@@ -135,16 +135,16 @@ void Knob::paint(juce::Graphics &g)
         }
     }
     /* the pointer: a lit red line on the black cap */
-    const float rc = R * 0.76f - std::max(1.4f, d * 0.022f);
+    const float rc = fk_3d::KNOB_CAP * d, ccy = cy + fk_3d::KNOB_DROP * d;   /* the cap, as it shows */
     const float sx = std::sin(a), sy = -std::cos(a);
     const float r0 = size == ENCODER ? rc * 0.62f : rc * 0.3f, r1 = rc * 0.9f;
     float w = size == SMALL ? 2.2f : size == MEDIUM ? 3.0f : 3.6f;
     g.setColour(Panel::RED.withAlpha(0.22f));
-    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, w * 3.2f);
+    g.drawLine(cx + sx * r0, ccy + sy * r0, cx + sx * r1, ccy + sy * r1, w * 3.2f);
     g.setColour(Panel::RED);
-    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, w);
+    g.drawLine(cx + sx * r0, ccy + sy * r0, cx + sx * r1, ccy + sy * r1, w);
     g.setColour(Colour(0xffffc9b4).withAlpha(0.85f));
-    g.drawLine(cx + sx * (r0 + 1), cy + sy * (r0 + 1), cx + sx * (r1 - 1), cy + sy * (r1 - 1), w * 0.35f);
+    g.drawLine(cx + sx * (r0 + 1), ccy + sy * (r0 + 1), cx + sx * (r1 - 1), ccy + sy * (r1 - 1), w * 0.35f);
 }
 
 void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
@@ -565,8 +565,6 @@ Panel::Panel(FkProcessor &p) : proc(p)
     console = fk_art::dashboard(1556, 306);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     grime.img = fk_art::grime(W, H, 1.5f, 0x5EED5u);
-    grime.setBounds(0, 0, W, H);
-    addAndMakeVisible(grime);
     lastTime = juce::Time::getMillisecondCounterHiRes();
     startTimerHz(40);
 }
@@ -698,10 +696,11 @@ void Panel::paintKnobs(juce::Graphics &g)
     for (auto *k : knobs) {
         auto c = k->centre();
         float d = k->diameter();
-        auto img = fk_art::knob(d, (juce::uint32)(k->param * 7919 + 13));
         float s = d + 30.0f;
+        juce::Rectangle<float> box(c.x - s * 0.5f, c.y - s * 0.5f, s, s);
         g.setOpacity(1.0f);
-        g.drawImage(img, juce::Rectangle<float>(c.x - s * 0.5f, c.y - s * 0.5f, s, s));
+        g.drawImage(fk_3d::knob(d, 2.0f), box);
+        g.drawImage(fk_art::knobWear(d, (juce::uint32)(k->param * 7919 + 13)), box);
         float below = d * 0.5f + (k->size == Knob::SMALL ? 22.0f : k->size == Knob::ENCODER ? 22.0f : 30.0f);
         paintLabel(g, k->label, { c.x, c.y + below }, k->size != Knob::SMALL, k->size == Knob::SMALL ? 12.5f : k->size == Knob::MEDIUM ? 16.0f : 19.0f);
     }
@@ -818,6 +817,9 @@ void Panel::paint(juce::Graphics &g)
     g.setFont(F.heading(9.5f));
     g.setColour(Colour(0xff6a6f75));
     g.drawText("CLICK OR SCROLL: ALGORITHM", 536, 408, 528, 12, juce::Justification::centred);
+    /* the life on the surface: on the lacquer and the console, under the knobs and the hardware (never over them) */
+    g.setOpacity(1.0f);
+    g.drawImage(grime.img, getLocalBounds().toFloat());
     paintKnobs(g);
     /* the frame and its screws */
     fk_art::chromeFrame(g, getLocalBounds().toFloat(), 18.0f, 9.0f);

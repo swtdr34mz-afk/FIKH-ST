@@ -92,10 +92,9 @@ Image dashboard(int w, int h)
 static std::map<long, Image> *knobCache = nullptr;
 void releaseCaches() { delete knobCache; knobCache = nullptr; }
 
-/* a knob: the knurled black skirt (each ridge catches the light by its angle), on it a glossy black cap with a
- * chrome ring at its edge; the cap mirrors the room: a crisp highlight at the top left, a soft one below. Each its
- * own: the gloss a hair different, scuffs, now and then a print, specks of dust */
-Image knob(float d, juce::uint32 variant)
+/* the wear on a knob (laid over the rendered one): its cap's gloss a hair different, fine scuffs in the clear coat,
+ * now and then a print, a few specks of dust on the cap and in the knurl. No two alike */
+Image knobWear(float d, juce::uint32 variant)
 {
     if (knobCache == nullptr) knobCache = new std::map<long, Image>();
     auto &cache = *knobCache;
@@ -106,73 +105,33 @@ Image knob(float d, juce::uint32 variant)
     Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(SCALE));
-    float cx = size * 0.5f, cy = size * 0.5f - 2.0f, R = d * 0.5f;
-    juce::Path disc; disc.addEllipse(cx - R, cy - R, d, d);
-    juce::DropShadow(Colour(0xc0000000), 11, { 0, 6 }).drawForPath(g, disc);
-    juce::DropShadow(Colour(0x90000000), 3, { 0, 2 }).drawForPath(g, disc);
-    juce::ColourGradient sk(Colour(0xff1d1e21), cx, cy, Colour(0xff08080a), cx + R, cy, true);
-    g.setGradientFill(sk); g.fillPath(disc);
-    const int N = (int)(d * 1.6f);
-    for (int i = 0; i < N; i++) {
-        float a = 2.0f * PI * ((float)i + 0.5f) / (float)N;
-        float L = 0.5f + 0.5f * std::cos(a - LIGHT);
-        float b = 12.0f + 64.0f * L * L * L;
-        if (rv.next() < 0.05f) b = b * 1.4f + 8.0f;
-        g.setColour(Colour(clamp8(b), clamp8(b + 1), clamp8(b + 3)));
-        float r0 = R * 0.78f, r1 = R - 0.7f;
-        g.drawLine(cx + std::sin(a) * r0, cy - std::cos(a) * r0, cx + std::sin(a) * r1, cy - std::cos(a) * r1, 1.0f);
-        g.setColour(Colour(0xff050506));
-        float a2 = a + PI / (float)N;
-        g.drawLine(cx + std::sin(a2) * r0, cy - std::cos(a2) * r0, cx + std::sin(a2) * r1, cy - std::cos(a2) * r1, 0.8f);
-    }
-    juce::ColourGradient rim(Colour(0x90ffffff), cx - R * 0.7f, cy - R * 0.7f, Colour(0x00ffffff), cx + R * 0.3f, cy + R * 0.3f, false);
-    g.setGradientFill(rim); g.drawEllipse(cx - R + 0.6f, cy - R + 0.6f, d - 1.2f, d - 1.2f, 1.0f);
-    /* the chrome ring */
-    float rr = R * 0.76f;
-    juce::ColourGradient cr(Colour(0xfff2f4f6), cx - rr, cy - rr, Colour(0xff2b2d31), cx + rr * 0.6f, cy + rr * 0.8f, false);
-    cr.addColour(0.45, Colour(0xff8d9196));
-    cr.addColour(0.55, Colour(0xffd6d9dd));
-    g.setGradientFill(cr); g.fillEllipse(cx - rr, cy - rr, 2 * rr, 2 * rr);
-    /* the cap: glossy black */
-    float rc = rr - std::max(1.4f, d * 0.022f);
+    const float R = d * 0.5f, cx = size * 0.5f, cy = size * 0.5f + 0.025f * d, rc = 0.365f * d;
     juce::Rectangle<float> cap(cx - rc, cy - rc, 2 * rc, 2 * rc);
-    const float gl = 1.0f + rv.bi() * 0.08f;
-    juce::ColourGradient body(Colour(0xff26272b), cx - rc * 0.4f, cy - rc * 0.5f, Colour(0xff030304), cx + rc * 0.6f, cy + rc, true);
-    g.setGradientFill(body); g.fillEllipse(cap);
     {
         juce::Graphics::ScopedSaveState ss(g);
-        juce::Path cp; cp.addEllipse(cap);
+        juce::Path cp; cp.addEllipse(cap.reduced(0.5f));
         g.reduceClipRegion(cp);
-        /* the room in it: a crisp window top left, a soft glow at the bottom right */
-        juce::Path hl;
-        hl.addEllipse(cx - rc * 0.82f, cy - rc * 0.92f, rc * 1.15f, rc * 0.62f);
-        hl.applyTransform(juce::AffineTransform::rotation(-0.5f, cx - rc * 0.25f, cy - rc * 0.6f));
-        juce::ColourGradient hg(Colour(0xffffffff).withAlpha(0.42f * gl), cx - rc * 0.45f, cy - rc * 0.75f,
-                                Colour(0x00ffffff), cx - rc * 0.1f, cy - rc * 0.1f, false);
-        g.setGradientFill(hg); g.fillPath(hl);
-        juce::ColourGradient lo(Colour(0x22ffffff), cx + rc * 0.45f, cy + rc * 0.75f, Colour(0x00ffffff), cx + rc * 0.1f, cy + rc * 0.2f, true);
-        g.setGradientFill(lo); g.fillEllipse(cap);
-        g.setColour(Colour(0xffffffff).withAlpha(0.7f * gl));            /* the glint */
-        g.fillEllipse(cx - rc * 0.55f, cy - rc * 0.62f, rc * 0.12f, rc * 0.08f);
-        int n = 2 + (int)(rv.next() * 6.0f);
-        for (int i = 0; i < n; i++) {                                     /* fine scuffs */
-            float a = rv.next() * 2.0f * PI, r = rc * (0.25f + 0.7f * rv.next()), len = 0.15f + rv.next() * 0.5f;
+        float tint = rv.bi();                                             /* one cap a little greyer, one deeper */
+        g.setColour(tint > 0 ? Colour(0xffffffff).withAlpha(0.025f * tint) : Colour(0xff000000).withAlpha(-0.12f * tint));
+        g.fillEllipse(cap);
+        int n = 3 + (int)(rv.next() * 7.0f);
+        for (int i = 0; i < n; i++) {                                     /* scuffs: short arcs, as a thumb leaves them */
+            float a = rv.next() * 2.0f * PI, r = rc * (0.2f + 0.75f * rv.next()), len = 0.12f + rv.next() * 0.5f;
             juce::Path arc; arc.addCentredArc(cx, cy, r, r, 0.0f, a, a + len, true);
-            g.setColour(Colour(0xffffffff).withAlpha(0.04f + 0.06f * rv.next()));
-            g.strokePath(arc, juce::PathStrokeType(0.35f));
+            g.setColour(Colour(0xffffffff).withAlpha(0.035f + 0.06f * rv.next()));
+            g.strokePath(arc, juce::PathStrokeType(0.3f));
         }
-        if (rv.next() < 0.5f) {                                            /* a print in the gloss */
-            float fx = cx + rv.bi() * rc * 0.35f, fy = cy + rv.bi() * rc * 0.35f, fw = rc * (0.6f + 0.4f * rv.next());
-            juce::ColourGradient fp(Colour(0x1affffff), fx, fy, Colour(0x00ffffff), fx + fw, fy, true);
+        if (rv.next() < 0.45f) {                                          /* a print in the clear coat */
+            float fx = cx + rv.bi() * rc * 0.35f, fy = cy + rv.bi() * rc * 0.35f, fw = rc * (0.5f + 0.35f * rv.next());
+            juce::ColourGradient fp(Colour(0x14ffffff), fx, fy, Colour(0x00ffffff), fx + fw, fy, true);
             g.setGradientFill(fp); g.fillEllipse(fx - fw, fy - fw * 0.8f, 2 * fw, 1.6f * fw);
-            g.setColour(Colour(0x10ffffff));
-            for (float r = 1.0f; r < fw; r += 0.8f) g.drawEllipse(fx - r, fy - r * 0.78f, 2 * r, 1.56f * r, 0.22f);
+            g.setColour(Colour(0x0cffffff));
+            for (float r = 0.9f; r < fw; r += 0.75f) g.drawEllipse(fx - r, fy - r * 0.78f, 2 * r, 1.56f * r, 0.2f);
         }
     }
-    g.setColour(Colour(0xff000000).withAlpha(0.8f)); g.drawEllipse(cap, 0.7f);
-    for (int i = 0, n = 2 + (int)(rv.next() * 5.0f); i < n; i++) {     /* dust */
-        float a = rv.next() * 2.0f * PI, r = R * (0.2f + 0.78f * rv.next()), sz = 0.15f + rv.next() * 0.25f;
-        g.setColour(Colour(0xffd8d6cf).withAlpha(0.2f + 0.35f * rv.next()));
+    for (int i = 0, n = 2 + (int)(rv.next() * 5.0f); i < n; i++) {     /* dust: on the cap, caught in the knurl */
+        float a = rv.next() * 2.0f * PI, r = R * (0.15f + 0.85f * rv.next()), sz = 0.14f + rv.next() * 0.24f;
+        g.setColour(Colour(0xffd8d6cf).withAlpha(0.18f + 0.32f * rv.next()));
         g.fillEllipse(cx + std::sin(a) * r - sz, cy - std::cos(a) * r - sz, 2 * sz, 2 * sz);
     }
     cache[ck] = img;
