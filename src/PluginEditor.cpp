@@ -293,6 +293,22 @@ void Button::paint(juce::Graphics &g)
         g.setColour(Colour(0xffe9e4dc).withAlpha(0.55f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
     }
+    if (use > 0.05f) {
+        /* where the thumb lands: the print rubbed thin in places, the cap polished (a little off the middle) */
+        juce::uint32 sd = (juce::uint32)label.hashCode() * 2654435761u + 7u;
+        auto rnd = [&sd]() { sd ^= sd << 13; sd ^= sd >> 17; sd ^= sd << 5; return (float)(sd >> 8) / 16777216.0f; };
+        Colour capCol = on ? lamp.brighter(0.25f) : lamp.withMultipliedBrightness(0.13f);
+        float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), label);
+        for (int i = 0, n = (int)(use * 26.0f); i < n; i++) {
+            float x = cap.getCentreX() + (rnd() - 0.5f) * tw * 0.8f + 2.0f, y = cap.getCentreY() + (rnd() - 0.5f) * 8.0f;
+            float sz = 0.35f + rnd() * 0.9f * use;
+            g.setColour(capCol.withAlpha(0.55f + 0.35f * rnd()));
+            g.fillEllipse(x - sz, y - sz * 0.7f, 2 * sz, 1.4f * sz);
+        }
+        float px = cap.getCentreX() + 3.0f, py = cap.getCentreY() + 2.0f, pr = std::min(cap.getWidth(), cap.getHeight()) * 0.45f;
+        juce::ColourGradient pol(Colour(0xffffffff).withAlpha(0.06f * use), px, py, Colour(0x00ffffff), px + pr, py, true);
+        g.setGradientFill(pol); g.fillEllipse(px - pr, py - pr * 0.75f, 2 * pr, 1.5f * pr);
+    }
     if (subH > 0) {
         g.setFont(F.heading(9.5f));
         g.setColour(C_DIM);
@@ -400,6 +416,7 @@ void Display::paint(juce::Graphics &g)
         m.strokePath(tr, juce::PathStrokeType(2.0f));
     });
     fk_art::glassShine(g, r.reduced(2.0f), 5.0f);
+    fk_art::dustSpecks(g, r.reduced(6.0f), 9, 0xD15Du);
     g.setColour(Colour(0x60c8ccd2)); g.drawRoundedRectangle(r.expanded(1.5f), 7.0f, 1.0f);
 }
 
@@ -487,6 +504,7 @@ void Scanner::paint(juce::Graphics &g)
     juce::ColourGradient bot(Colour(0x00000000), 0, in.getCentreY(), Colour(0x90000000), 0, in.getBottom(), false);
     g.setGradientFill(bot); g.fillRect(in.withTrimmedTop(in.getHeight() * 0.5f));
     g.setColour(Colour(0x55ffffff)); g.drawHorizontalLine((int)in.getY() + 2, in.getX() + 8.0f, in.getRight() - 8.0f);
+    fk_art::dustSpecks(g, in.reduced(4.0f), 7, 0x5CA7u);
 }
 
 /* ---------------------------------------------------------------------------------- windows --- */
@@ -523,6 +541,7 @@ void Window::paint(juce::Graphics &g)
         }
     }
     fk_art::glassShine(g, r, 3.0f);
+    fk_art::dustSpecks(g, r.reduced(3.0f), 2, (juce::uint32)param * 77u + 5u);
 }
 
 /* ----------------------------------------------------------------------------------- meters --- */
@@ -564,14 +583,38 @@ Panel::Panel(FkProcessor &p) : proc(p)
     face = fk_art::lacquer(W, H);
     console = fk_art::dashboard(1556, 306);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
-    grime.img = fk_art::grime(W, H, 1.5f, 0x5EED5u);
+    std::vector<fk_art::UseSpot> spots;
+    for (auto *k : knobs) spots.push_back({ k->centre(), k->diameter() * 0.5f, k->use, false });
+    for (auto &c : controls)
+        if (dynamic_cast<Toggle *>(c.get()) != nullptr) spots.push_back({ c->getBounds().getCentre().toFloat(), 18.0f, 0.8f, true });
+    grime.img = fk_art::grime(W, H, 1.5f, 0x5EED5u, spots);
+    light.img = fk_art::light(W, H, 1.0f);
+    light.setBounds(0, 0, W, H);
+    addAndMakeVisible(light);                 /* (the light falls on everything: over the hardware too) */
     lastTime = juce::Time::getMillisecondCounterHiRes();
     startTimerHz(40);
+}
+
+static float useOf(int p)
+{
+    switch (p) {
+    case P_MORPH: case P_FIELD: return 1.0f;
+    case P_SEED: return 0.9f;
+    case P_SCAN: return 0.8f;
+    case P_FEED: return 0.7f;
+    case P_WARP: case P_FORM: case P_TIME: return 0.6f;
+    case P_MIX: case P_CELL: case P_VMIX: return 0.5f;
+    case P_SPAN: case P_FUSE: case P_REL: case P_VDECAY: return 0.4f;
+    case P_DRIFT: case P_ATK: case P_LEVEL: case P_VX: case P_VFILT: return 0.3f;
+    case P_WIDTH: case P_VDEPTH: return 0.15f;
+    default: return 0.1f;
+    }
 }
 
 Knob *Panel::knob(int param, const char *label, Knob::Size s, int x, int y)
 {
     auto k = std::make_unique<Knob>(*this, param, label, s);
+    k->use = useOf(param);
     int side = (int)k->diameter() + 36;
     k->setBounds(x - side / 2, y - side / 2, side, side);
     auto *kp = k.get();
@@ -628,17 +671,22 @@ void Panel::build()
     /* perform */
     auto *hold = button(Button::SWITCH, FkProcessor::X_HOLD, "HOLD", AMBER, { 586, 800, 104, 58 });
     hold->sub = "DRONE";
+    hold->use = 1.0f;
     auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", C_ICE, { 696, 800, 104, 58 });
     frz->sub = "ENDLESS";
+    frz->use = 0.6f;
     auto *dice = button(Button::ACTION, FkProcessor::X_HOLD, "DICE", RED, { 806, 800, 104, 58 });
     dice->sub = "SHIFT: DEEP";
+    dice->use = 0.9f;
     dice->onPress = [this](const juce::ModifierKeys &m) { proc.dice(m.isShiftDown() || m.isPopupMenu()); touched(P_SEED); };
     auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", C_WHITE, { 916, 800, 104, 58 });
     init->sub = "FACTORY";
+    init->use = 0.3f;
     init->onPress = [this](const juce::ModifierKeys &) { proc.factory(); touched(FkProcessor::X_ALGO); };
     for (int s = 0; s < FkProcessor::NSNAP; s++) {
         auto *b = button(Button::ACTION, FkProcessor::X_HOLD, juce::String(s + 1).toRawUTF8(), AMBER, { 586 + s * 48, 896, 44, 40 });
         b->small = true;
+        b->use = s < 4 ? 0.55f - 0.08f * (float)s : 0.2f;            /* the first ones used most */
         b->lit = [this, s] { return proc.snapUsed(s); };
         b->blink = [this, s] { return proc.lastSnap == s && proc.snapUsed(s); };
         b->onPress = [this, s](const juce::ModifierKeys &m) {
@@ -650,6 +698,7 @@ void Panel::build()
     }
     auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", RED, { 970, 896, 54, 40 });
     store->small = true;
+    store->use = 0.45f;
     store->lit = [this] { return storeArmed; };
     store->blink = [this] { return storeArmed; };
     store->onPress = [this](const juce::ModifierKeys &) { storeArmed = !storeArmed; };
@@ -658,7 +707,11 @@ void Panel::build()
     meters.setBounds(724, 966, 300, 40); addAndMakeVisible(meters);
     /* the reverb */
     for (int m = 0; m < 5; m++)
-        button(Button::RADIO, P_VMODE, FK_VMODE_NAME[m], RED, { 1072 + m * 96, 800, 90, 46 }, m)->small = true;
+    {
+        auto *mb = button(Button::RADIO, P_VMODE, FK_VMODE_NAME[m], RED, { 1072 + m * 96, 800, 90, 46 }, m);
+        mb->small = true;
+        mb->use = m == 0 ? 0.7f : m == 1 ? 0.5f : 0.3f;
+    }
     int vx = 1104;
     for (auto [prm, name] : std::vector<std::pair<int, const char *>>{ { P_VMIX, "MIX" }, { P_VDECAY, "DECAY" }, { P_VX, "X" }, { P_VFILT, "FILTER" },
                                                                       { P_VDEPTH, "DEPTH" }, { P_VRATE, "RATE" }, { P_VSTRETCH, "STRETCH" } }) {
@@ -700,7 +753,7 @@ void Panel::paintKnobs(juce::Graphics &g)
         juce::Rectangle<float> box(c.x - s * 0.5f, c.y - s * 0.5f, s, s);
         g.setOpacity(1.0f);
         g.drawImage(fk_3d::knob(d, 2.0f), box);
-        g.drawImage(fk_art::knobWear(d, (juce::uint32)(k->param * 7919 + 13)), box);
+        g.drawImage(fk_art::knobWear(d, (juce::uint32)(k->param * 7919 + 13), k->use), box);
         float below = d * 0.5f + (k->size == Knob::SMALL ? 22.0f : k->size == Knob::ENCODER ? 22.0f : 30.0f);
         paintLabel(g, k->label, { c.x, c.y + below }, k->size != Knob::SMALL, k->size == Knob::SMALL ? 12.5f : k->size == Knob::MEDIUM ? 16.0f : 19.0f);
     }
@@ -733,6 +786,10 @@ void Panel::paint(juce::Graphics &g)
         float tw = juce::GlyphArrangement::getStringWidth(F.heading(12.5f), t) + 12.0f;
         g.setColour(RED.withAlpha(0.6f)); g.fillRect(x + tw, y + 8.0f, w - tw, 1.0f);
     };
+    for (auto q : { juce::Point<float>(300.0f, 1040.0f), { 1310.0f, 1045.0f }, { 800.0f, 1050.0f } }) {   /* where hands rest */
+        juce::ColourGradient pm(Colour(0x0cffffff), q.x, q.y, Colour(0x00ffffff), q.x + 190.0f, q.y, true);
+        g.setGradientFill(pm); g.fillEllipse(q.x - 190.0f, q.y - 60.0f, 380.0f, 120.0f);
+    }
     title("VCA  /  MOTION", 44.0f, 768.0f, 490.0f);
     title("PERFORM", 586.0f, 768.0f, 438.0f);
     g.setFont(F.heading(10.0f));
