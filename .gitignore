@@ -1,0 +1,5 @@
+tests/out/
+tests/engine_test
+*.o
+build/
+build-render/
