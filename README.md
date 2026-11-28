@@ -1,0 +1,64 @@
+# FIKH-ST
+
+An experimental drone, bass and texture synthesizer by **swtdr34mz**: the FM-1 mod
+[FIKH-S](https://github.com/swtdr34mz-afk/FIKH-S) as a plugin, with the very same sound core. 22 algorithms in three
+banks (cluster scanning, wavetables, partials, combs, grains, a 0 Hz carrier, a dispersor, a shortwave radio,
+weather, a morphing resonant body, fold bass, supersaw) run through FIELD (filter and shaper) and a VCA into a
+stereo delay with a frequency shifter in its feedback, metallic (DUNGEON), diffuse (REFLEKTA) or chirping
+(DISPERSOR), and then an ambient reverb with five modes (DREAM, DARK, RISE, LIGHT, RAIN). Eight snapshots, DICE,
+HOLD, FREEZE. The concept and the names of the controls follow the Forge TME VHIKK X; the panel is an 80s
+night-drive dashboard.
+VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.
+
+![FIKH-ST](docs/panel.png)
+
+Unofficial: not by Forge TME or Walrus Audio. No code, sound or artwork of theirs is in it.
+
+## Download
+
+[Releases](https://github.com/swtdr34mz-afk/FIKH-ST/releases) → the newest → **FIKHST-Windows.zip**,
+**FIKHST-macOS.zip** or **FIKHST-Linux.tar.gz**.
+
+## Installieren
+
+- **Windows:** Zip entpacken, den Ordner `FIKH-ST.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren, in der
+  DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
+- **Mac:** Zip entpacken. `FIKH-ST.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `FIKH-ST.component` nach
+  `~/Library/Audio/Plug-Ins/Components/` (Logic, Ableton als AU). Beim ersten Start meldet macOS ggf., dass der
+  Entwickler nicht verifiziert ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
+- **Linux:** `tar xzf FIKHST-Linux.tar.gz`; `FIKH-ST.vst3` nach `~/.vst3/`, `FIKH-ST.lv2` nach `~/.lv2/` (Bitwig,
+  Reaper, Ardour). `FIKH-ST` ist die Standalone-App (JACK oder ALSA).
+
+## Bedienung
+
+- **Regler:** ziehen (Shift: fein), Doppelklick: der Startwert des Algorithmus, Mausrad. **Rechtsklick:** das Menü der
+  DAW für diesen Parameter (MIDI Learn, Automation …). Das gilt auch für die Kippschalter, HOLD, FREEZE und die
+  Hall-Modi.
+- **Algorithmus:** die zwei Kippschalter wie am Modul (oben/oben = 1 … unten/unten = 9), die drei Lampen dazwischen
+  sind die Bank (anklicken wechselt). BANK 3 liegt auf den Plätzen 5, 6, 8, 9. Oder: aufs Display klicken (Liste),
+  am Display scrollen, oder in der DAW die Programme 01–22. Jeder Algorithmus behält seine eigenen Reglerstellungen
+  (wie am FM-1); **TIME GLOBAL**: ein TIME für alle.
+- **SEED** (links, das rote Fenster zeigt den Wurf #000–#127) und **SCAN** (rechts, die Streifen) wie am Modul.
+- **HOLD:** der VCA bleibt offen, ein Drone; die Tasten ändern nur noch die Tonhöhe. **FREEZE:** Prozessor und Hall
+  halten, was sie haben, endlos. **DICE:** neuer SEED und SCAN; mit Shift (oder Rechtsklick) dazu MORPH, FUSE, FORM,
+  TIME. **INIT:** der Algorithmus zurück, wie er anfängt.
+- **Snapshots:** STORE, dann eine Nummer (oder Shift + Nummer) legt den ganzen Klang ab; eine Nummer holt ihn. Sie
+  werden mit dem Projekt gespeichert.
+- **MIDI:** Noten auf allen Kanälen (mono, die letzte gewinnt), Pitch Bend ±2, Mod-Rad schiebt MORPH von der
+  Reglerstellung nach oben, CC 74 schiebt FIELD um die Reglerstellung herum (der Regler bleibt frei).
+- Das Fenster lässt sich an der Ecke größer und kleiner ziehen; die Größe bleibt mit dem Projekt.
+
+## Bauen
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+```
+
+JUCE 8 kommt dabei von GitHub. Die Klang-Engine ist der C-Code der FM-1-Mod (`dsp/`), unverändert bis auf das, was ein
+Plugin braucht: stufenlose Parameter und einen eigenen Zustand je Instanz (`src/Engine.cpp`). Sie rechnet mit
+44,1 kHz wie das FM-1; bei anderen Abtastraten wird umgerechnet. Tests: `tests/engine_test.cpp`, `tools/render/`.
+
+## Licence
+
+MPL-2.0. See [CREDITS.md](CREDITS.md).

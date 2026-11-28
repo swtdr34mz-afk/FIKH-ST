@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (FIKH-ST) */
+/* The engine checked without a DAW:
+ *   - every algorithm sounds (a held note, 2 s), nothing runs away (no NaN, no level past the limit)
+ *   - two instances side by side are independent: A rendered alone and A rendered between the blocks of a busy B give
+ *     the same samples; a silent instance stays silent
+ *   - at 48 kHz it sounds like at 44.1 kHz (the level about the same)
+ *   - the demo sounds as WAVs (tests/out)
+ *   c++ -std=c++17 -O2 -ffp-contract=off -Idsp tests/engine_test.cpp src/Engine.cpp dsp/fikh_core.c -o engine_test */
+#include "../src/Engine.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+#include <string>
+#include <filesystem>
+
+static int fails = 0;
+static void check(bool ok, const std::string &what)
+{
+    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what.c_str());
+    if (!ok) fails++;
+}
+
+static void defaults(int a, float p[FK_NP])
+{
+    for (int i = 0; i < FK_NPA; i++) p[i] = FK_ALGOS[a].init[i] / 127.0f;
+    for (int i = 0; i < FK_NPV; i++) p[FK_NPA + i] = FK_VERB_INIT[i] / 127.0f;
+}
+
+static void wav(const std::string &name, const std::vector<float> &l, const std::vector<float> &r, int sr)
+{
+    FILE *f = std::fopen(name.c_str(), "wb");
+    if (!f) return;
+    int n = (int)l.size(), bytes = n * 4;
+    auto u32 = [&](unsigned v) { std::fwrite(&v, 4, 1, f); };
+    auto u16 = [&](unsigned short v) { std::fwrite(&v, 2, 1, f); };
+    std::fwrite("RIFF", 1, 4, f); u32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f);
+    u32(16); u16(1); u16(2); u32((unsigned)sr); u32((unsigned)sr * 4); u16(4); u16(16);
+    std::fwrite("data", 1, 4, f); u32((unsigned)bytes);
+    for (int i = 0; i < n; i++) {
+        short a = (short)std::lround(std::fmax(-1.0, std::fmin(1.0, l[i])) * 32767.0);
+        short b = (short)std::lround(std::fmax(-1.0, std::fmin(1.0, r[i])) * 32767.0);
+        std::fwrite(&a, 2, 1, f); std::fwrite(&b, 2, 1, f);
+    }
+    std::fclose(f);
+}
+
+/* a held note: n seconds; returns the RMS, the peak; NaN reported */
+static void play(FikhEngine &e, int algo, double sr, double secs, std::vector<float> &L, std::vector<float> &R)
+{
+    float p[FK_NP];
+    defaults(algo, p);
+    e.setSampleRate(sr);
+    e.params(p);
+    e.algo(algo);
+    e.hold(true);
+    e.noteOn(43, 100);
+    int n = (int)(sr * secs), bs = 128;
+    L.assign((size_t)n, 0.0f); R.assign((size_t)n, 0.0f);
+    for (int i = 0; i < n; i += bs) e.render(L.data() + i, R.data() + i, std::min(bs, n - i));
+}
+
+static void stats(const std::vector<float> &L, const std::vector<float> &R, double &rms, double &peak, bool &bad)
+{
+    double s = 0; peak = 0; bad = false;
+    size_t from = L.size() / 2;          /* (the second half: past the fade-in and the algorithm's crossfade) */
+    for (size_t i = from; i < L.size(); i++) {
+        if (!std::isfinite(L[i]) || !std::isfinite(R[i])) bad = true;
+        s += (double)L[i] * L[i] + (double)R[i] * R[i];
+        peak = std::fmax(peak, std::fmax(std::fabs(L[i]), std::fabs(R[i])));
+    }
+    rms = std::sqrt(s / (2.0 * (double)(L.size() - from)));
+}
+
+int main()
+{
+    std::filesystem::create_directories("tests/out");
+    std::printf("every algorithm, a held note (2 s at 48 kHz)\n");
+    for (int a = 0; a < FK_NALGO; a++) {
+        FikhEngine e;
+        std::vector<float> L, R;
+        play(e, a, 48000.0, 2.5, L, R);
+        double rms, peak; bool bad;
+        stats(L, R, rms, peak, bad);
+        char t[160];
+        std::snprintf(t, sizeof t, "%2d %-16s rms %.3f peak %.3f", a + 1, FK_ALGOS[a].name, rms, peak);
+        check(!bad && rms > 0.003 && peak <= 1.25, t);
+        std::string fn = "tests/out/" + std::to_string(a + 1) + "-" + FK_ALGOS[a].name + ".wav";
+        for (auto &ch : fn) if (ch == ' ') ch = '_';
+        wav(fn, L, R, 48000);
+    }
+
+    std::printf("two instances side by side\n");
+    {
+        std::vector<float> L1, R1;
+        { FikhEngine a; play(a, 2, 44100.0, 1.0, L1, R1); }
+        FikhEngine a, b, c;                       /* c: never played */
+        float pa[FK_NP], pb[FK_NP];
+        defaults(2, pa); defaults(13, pb);
+        a.setSampleRate(44100.0); b.setSampleRate(44100.0); c.setSampleRate(44100.0);
+        a.params(pa); a.algo(2); a.hold(true); a.noteOn(43, 100);
+        b.params(pb); b.algo(13); b.hold(true); b.noteOn(60, 127);
+        int n = 44100, bs = 128;
+        std::vector<float> L2((size_t)n), R2((size_t)n), lb((size_t)bs), rb((size_t)bs), lc((size_t)bs), rc((size_t)bs);
+        double silent = 0;
+        for (int i = 0; i < n; i += bs) {
+            int m = std::min(bs, n - i);
+            b.render(lb.data(), rb.data(), m);
+            a.render(L2.data() + i, R2.data() + i, m);
+            c.render(lc.data(), rc.data(), m);
+            for (int k = 0; k < m; k++) silent = std::fmax(silent, std::fabs(lc[(size_t)k]) + std::fabs(rc[(size_t)k]));
+        }
+        double diff = 0;
+        for (int i = 0; i < n; i++) diff = std::fmax(diff, std::fabs(L1[(size_t)i] - L2[(size_t)i]) + std::fabs(R1[(size_t)i] - R2[(size_t)i]));
+        char t[120];
+        std::snprintf(t, sizeof t, "A alone = A beside a busy B (max diff %.2e)", diff);
+        check(diff == 0.0, t);
+        std::snprintf(t, sizeof t, "an instance without notes stays silent (peak %.2e)", silent);
+        check(silent < 1e-6, t);
+    }
+
+    std::printf("the sample rate\n");
+    for (int a : {0, 4, 13}) {
+        std::vector<float> L, R;
+        double r44, r48, r96, pk; bool bad;
+        { FikhEngine e; play(e, a, 44100.0, 2.0, L, R); stats(L, R, r44, pk, bad); }
+        { FikhEngine e; play(e, a, 48000.0, 2.0, L, R); stats(L, R, r48, pk, bad); }
+        { FikhEngine e; play(e, a, 96000.0, 2.0, L, R); stats(L, R, r96, pk, bad); }
+        char t[160];
+        std::snprintf(t, sizeof t, "%s: rms 44.1k %.3f, 48k %.3f, 96k %.3f", FK_ALGOS[a].name, r44, r48, r96);
+        check(std::fabs(r48 / r44 - 1.0) < 0.25 && std::fabs(r96 / r44 - 1.0) < 0.25, t);
+    }
+    std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
+}

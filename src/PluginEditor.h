@@ -1,0 +1,214 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (FIKH-ST) */
+/* FIKH-ST's panel: an 80s night-drive dashboard. Deep black lacquer with chrome trim, a red scanner sweeping across
+ * the top while it sounds, knobs ringed with red lamps, a dot-matrix display, bat toggles for the algorithm as on the
+ * module, backlit buttons in the matte console below. The layout follows the VHIKK X: the generator on the left
+ * (WARP, SPAN, MORPH, FUSE), the processor on the right (MIX, FEED, FORM, TIME, CELL), SEED and SCAN and FIELD in the
+ * middle; below them the console with what the FM-1 hides in its pages: the VCA and motion, HOLD, FREEZE, DICE, INIT,
+ * eight snapshots, the VOL meters, and the reverb. Drawn at 1600 x 1080 and scaled to the window. */
+#pragma once
+#include "PluginProcessor.h"
+
+namespace fk_ui {
+
+struct Fonts {
+    juce::Typeface::Ptr semi, bold, mono;
+    static Fonts &get();
+    static void release();
+    juce::Font label(float h) const;
+    juce::Font heading(float h) const;
+    juce::Font mono_(float h) const;
+};
+
+struct UiResources {
+    UiResources() = default;
+    ~UiResources();
+};
+
+class Panel;
+
+/* a control bound to a parameter: the host's menu on a right click (MIDI learn, automation) */
+class Control : public juce::Component
+{
+public:
+    Control(Panel &p, int param, juce::String label);
+    float value() const;                     /* 0..1 */
+    void setValue(float v);
+    void begin();
+    void end();
+    bool changed();
+    juce::String label;
+    int param;
+protected:
+    bool hostMenu(const juce::MouseEvent &e);
+    bool menuClick = false;
+    Panel &panel;
+    float drawn = -100.0f;
+};
+
+/* a knob: its lamp ring (from the middle for the bipolar ones), its pointer; the knob itself is part of the panel */
+class Knob : public Control
+{
+public:
+    enum Size { SMALL, MEDIUM, LARGE, ENCODER };
+    Knob(Panel &p, int param, juce::String label, Size s);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    float diameter() const;
+    juce::Point<float> centre() const { return getBounds().getCentre().toFloat(); }
+    Size size;
+    bool bipolar = false, stepped = false;
+    int steps = 0;
+private:
+    float startV = 0;
+};
+
+/* a bat toggle (up, centre, down): the two of them pick the algorithm in its bank, as on the module */
+class Toggle : public Control
+{
+public:
+    Toggle(Panel &p, bool right);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    bool right;
+    int position() const;
+    void setPosition(int pos);
+};
+
+/* the three bank lamps between the toggles */
+class Banks : public Control
+{
+public:
+    explicit Banks(Panel &p);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+};
+
+/* a backlit button: a switch (a parameter), one value of a choice (radio), or an action */
+class Button : public Control
+{
+public:
+    enum Kind { SWITCH, RADIO, ACTION };
+    Button(Panel &p, Kind k, int param, juce::String label, juce::Colour lamp, int radioValue = 0);
+    std::function<void(const juce::ModifierKeys &)> onPress;
+    std::function<bool()> lit, blink;
+    juce::String sub;                        /* small print under the label */
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    bool isLit() const;
+    Kind kind;
+    juce::Colour lamp;
+    int radioValue;
+    bool small = false;
+};
+
+/* the dot-matrix display: the algorithm (or the control being turned), and the output's trace */
+class Display : public juce::Component
+{
+public:
+    explicit Display(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+private:
+    Panel &panel;
+};
+
+/* the scanner: red lamps behind smoked glass, the light sweeping to and fro while FIKH-ST sounds */
+class Scanner : public juce::Component
+{
+public:
+    explicit Scanner(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+    void advance(float dt, float level, bool sounding);
+    static constexpr int N = 12;
+    float lamp[N] = {};
+private:
+    Panel &panel;
+    float pos = 0.0f, dir = 1.0f;
+};
+
+/* SEED's window (the throw's number) and SCAN's (red stripes), as above the module's encoders */
+class Window : public juce::Component
+{
+public:
+    Window(Panel &p, int prm) : panel(p), param(prm) { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+    int param;
+};
+
+/* the VOL meters: left and right, red lamps; the last lamp is the clip */
+class Meters : public juce::Component
+{
+public:
+    explicit Meters(Panel &p) : panel(p) { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &) override;
+    float l = 0, r = 0, clipHold = 0;
+private:
+    Panel &panel;
+};
+
+class Grime : public juce::Component
+{
+public:
+    Grime() { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &) override;
+    juce::Image img;
+};
+
+class Panel : public juce::Component, private juce::Timer
+{
+public:
+    explicit Panel(FkProcessor &p);
+    void paint(juce::Graphics &) override;
+    void touched(int param);
+    void tick(float dt);                     /* one frame: the scanner, the meters, the lamps (the timer; the render tool) */
+    FkProcessor &proc;
+    int lastTouched = -1;
+    juce::uint32 touchedAt = 0;
+    juce::uint32 frame = 0;
+    bool storeArmed = false;
+    static constexpr int W = 1600, H = 1080;
+    static const juce::Colour RED, AMBER, CHROME, LABEL;
+private:
+    void timerCallback() override;
+    std::vector<std::unique_ptr<Control>> controls;
+    std::vector<Knob *> knobs;
+    Display display{ *this };
+    Scanner scanner{ *this };
+    Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
+    Meters meters{ *this };
+    Grime grime;
+    juce::Image face, console, tag;
+    double lastTime = 0;
+    Knob *knob(int param, const char *label, Knob::Size s, int x, int y);
+    Button *button(Button::Kind k, int param, const char *label, juce::Colour lamp, juce::Rectangle<int> r, int radio = 0);
+    void build();
+    void paintKnobs(juce::Graphics &g);
+    void paintLabel(juce::Graphics &g, const juce::String &t, juce::Point<float> c, bool boxed, float size);
+};
+
+} // namespace fk_ui
+
+class FkEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit FkEditor(FkProcessor &);
+    ~FkEditor() override;
+    void resized() override;
+    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff050506)); }
+    fk_ui::Panel &getPanel() { return panel; }
+private:
+    FkProcessor &proc;
+    juce::SharedResourcePointer<fk_ui::UiResources> resources;
+    fk_ui::Panel panel;
+    bool ready = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkEditor)
+};
