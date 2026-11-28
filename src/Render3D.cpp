@@ -483,7 +483,7 @@ Image knob(float d, float scale)
             float cxu = ((float)px + 0.5f) / scale - size * 0.5f, cyu = ((float)py + 0.5f) / scale - size * 0.5f;
             float far_ = 1e9f;
             for (float zz : { 0.0f, 0.25f * d, 0.5f * d }) far_ = std::min(far_, s.map(V{ cxu, cyu - 0.1f * zz, zz }).d);
-            const int SS = far_ > 3.0f ? 1 : 3;
+            const int SS = far_ > 3.0f ? 1 : 2;
             float ar = 0, ag = 0, ab = 0, aa = 0;
             for (int sy = 0; sy < SS; sy++)
                 for (int sx = 0; sx < SS; sx++) {
