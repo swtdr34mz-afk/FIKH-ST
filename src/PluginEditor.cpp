@@ -920,6 +920,7 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
     addAndMakeVisible(panel);
+    zoom.setSections(Panel::zoomSections());   /* (the section zoom: a click on a part's name) */
     setResizable(true, true);
     getConstrainer()->setFixedAspectRatio((double)Panel::W / Panel::H);
     setResizeLimits(Panel::W * 2 / 5, Panel::H * 2 / 5, Panel::W * 3 / 2, Panel::H * 3 / 2);
@@ -932,6 +933,23 @@ FkEditor::~FkEditor() { FkProcessor::rememberScale(proc.uiScale.load()); }
 void FkEditor::resized()
 {
     float s = (float)getWidth() / (float)Panel::W;
-    panel.setTransform(juce::AffineTransform::scale(s));
+    zoom.resized();                          /* (the panel's scale, or the zoomed part's) */
     if (ready) proc.uiScale.store(s);
+}
+
+/* the section zoom's sections: the console's three parts (paint: their names, red, over a line) */
+std::vector<szoom::Section> Panel::zoomSections()
+{
+    struct S {
+        const char *t;
+        float x, x0, x1;
+    };
+    const S secs[] = {{"VCA  /  MOTION", 44.0f, 22.0f, 555.0f}, {"PERFORM", 586.0f, 555.0f, 1046.0f}, {"VERB", 1072.0f, 1046.0f, 1578.0f}};
+    std::vector<szoom::Section> v;
+    auto f = Fonts::get().heading(12.5f);
+    for (auto &s : secs) {
+        float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
+        v.push_back({{s.x0, 752.0f, s.x1 - s.x0, 306.0f}, {s.x - 2.0f, 768.0f, tw + 16.0f, 16.0f}});
+    }
+    return v;
 }

@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.2.0
+- New: section zoom. Click a section's name (VCA / MOTION, PERFORM or VERB; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)
+
 ## 0.1.1
 - The knobs are now rendered in 3D like the toggles and buttons: a knurled black skirt, a polished chrome ring, a domed glossy black cap in which a window's light shows here and there.
 - Wear where hands go: the knurl rubbed shiny and the cap dulled on the knobs that get turned most (MORPH, FIELD, SEED, SCAN …), prints and fine turning marks in the lacquer around them, nail marks at the toggles, the print on HOLD and DICE rubbed thin, a sheen where the palms rest on the console.

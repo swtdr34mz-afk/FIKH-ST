@@ -8,6 +8,7 @@
  * eight snapshots, the VOL meters, and the reverb. Drawn at 1600 x 1080 and scaled to the window. */
 #pragma once
 #include "PluginProcessor.h"
+#include "SectionZoom.h"
 
 namespace fk_ui {
 
@@ -190,6 +191,7 @@ public:
     bool storeArmed = false;
     static constexpr int W = 1600, H = 1080;
     static const juce::Colour RED, AMBER, CHROME, LABEL;
+    static std::vector<szoom::Section> zoomSections();   /* (the section zoom: the console's three parts) */
 private:
     void timerCallback() override;
     std::vector<std::unique_ptr<Control>> controls;
@@ -223,6 +225,7 @@ private:
     FkProcessor &proc;
     juce::SharedResourcePointer<fk_ui::UiResources> resources;
     fk_ui::Panel panel;
+    szoom::Driver zoom{*this, panel, (float)fk_ui::Panel::W, (float)fk_ui::Panel::H, fk_ui::Panel::RED, fk_ui::Panel::RED};   /* (the section zoom) */
     bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkEditor)
 };
