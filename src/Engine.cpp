@@ -127,7 +127,7 @@ void FikhEngine::render(float *l, float *r, int n)
         /* the core's own samples */
         int done = 0;
         while (done < n) {
-            int c = std::min(n - done, FK_BLOCK_MAX);
+            int c = std::min(n - done, 64);   /* (short blocks: the controls glide in finer steps) */
             fk_render(l + done, r + done, c);
             done += c;
         }

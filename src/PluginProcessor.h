@@ -80,7 +80,7 @@ private:
     float sent[FK_NP];
     int sentAlgo = -1, sentHold = -1, sentFreeze = -1;
     float sentCc1 = -1, sentCc74 = -1;
-    int shownAlgo = 0;                       /* the algorithm whose knob positions the parameters hold */
+    std::atomic<int> shownAlgo{0};           /* the algorithm whose knob positions the parameters hold */
     std::array<std::array<float, FK_NPA>, FK_NALGO> slots{};
     struct Snap { bool used = false; int algo = 0; std::array<float, FK_NP> v{}; };
     std::array<Snap, NSNAP> snaps{};
@@ -93,6 +93,7 @@ private:
     void loadSlot(int a);
     void saveSlot(int a);
     float engineValue(int i) const;          /* the parameter as the engine takes it (0..1) */
+    float withMidi(int i, float v) const;    /* the mod wheel on MORPH, CC 74 on FIELD */
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkProcessor)
 };

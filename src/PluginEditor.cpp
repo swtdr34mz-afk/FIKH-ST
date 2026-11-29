@@ -188,11 +188,36 @@ void Toggle::setPosition(int sp)
     panel.proc.selectAlgo(algoAt(bankOf(a), l * 3 + r));
     panel.touched(FkProcessor::X_ALGO);
 }
+/* a click flips it: above the nut up a step, below it down a step; on the lever where it stands (or at the end of its
+ * way) back toward the middle; on the nut: to the middle. Or drag it up or down, as a real one */
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
     if (hostMenu(e)) return;
-    float t = (float)e.y / (float)getHeight();
-    setPosition(t < 0.38f ? 0 : t > 0.62f ? 2 : 1);
+    dragFrom = position();
+    dragged = false;
+}
+void Toggle::mouseDrag(const juce::MouseEvent &e)
+{
+    if (menuClick || e.mods.isPopupMenu()) return;
+    int dy = e.getDistanceFromDragStartY();
+    if (std::abs(dy) < 10) return;
+    dragged = true;
+    int to = juce::jlimit(0, 2, dragFrom + (dy > 0 ? 1 : -1) * (std::abs(dy) > 44 ? 2 : 1));
+    if (to != position()) setPosition(to);
+}
+void Toggle::mouseUp(const juce::MouseEvent &e)
+{
+    if (menuClick) { menuClick = false; return; }
+    if (dragged) return;
+    clickAt((float)e.y / (float)getHeight());
+}
+void Toggle::clickAt(float t)
+{
+    int p = position(), to = p;
+    if (t < 0.42f) to = p > 0 ? p - 1 : 1;
+    else if (t > 0.58f) to = p < 2 ? p + 1 : 1;
+    else to = 1;
+    if (to != p) setPosition(to);
 }
 void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
 {

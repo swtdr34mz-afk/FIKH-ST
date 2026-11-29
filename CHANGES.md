@@ -5,6 +5,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.2.1
+- Fixed: the toggle switches can always be flipped back. A click on the lever (or at the end of its way) moves it back toward the middle, a click above or below the nut moves it a step up or down, a click on the nut sets it to the middle; or drag it up and down like a real one.
+- Fixed: no more crackle when the algorithm changes while it sounds (the toggles, the bank lamps, the list, snapshots or automation). The new algorithm's knob settings no longer reach the old one for a moment, and the processor's loop glides into the new algorithm instead of jumping.
+- Fixed: no more crackle when SEED is turned (or DICE pressed) while it sounds: the generator fades out for a few milliseconds, takes the new throw and fades back in, while the delay and the reverb ring on.
+- Knobs glide in finer steps.
+
 ## 0.2.0
 - New: section zoom. Click a section's name (VCA / MOTION, PERFORM or VERB; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)
 

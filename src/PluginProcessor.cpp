@@ -113,6 +113,11 @@ float FkProcessor::engineValue(int i) const
     float v = raw[(size_t)i]->load();
     if (i == P_SEED) return juce::jlimit(0.0f, 127.0f, v) / 127.0f;
     if (i == P_VMODE) return (float)((int)v * 128 / 5 + 12) / 127.0f;     /* (the middle of the mode's range) */
+    return withMidi(i, v);
+}
+
+float FkProcessor::withMidi(int i, float v) const
+{
     if (i == P_MORPH) v += cc1.load() * (1.0f - v);                       /* the mod wheel: up from the knob */
     if (i == P_FIELD) v += cc74.load() * 0.5f;                            /* CC 74: around the knob */
     return juce::jlimit(0.0f, 1.0f, v);
@@ -149,8 +154,13 @@ void FkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     auto sendAll = [this]() {
         float p[FK_NP];
         bool ch = false;
+        /* the algorithm changed by the host (automation, a program) and its knobs not yet on the panel: its own knob
+           positions go to the engine at once, with the change (never the old algorithm's to the new one, or the new
+           one's to the old: a SEED of the wrong algorithm crackled) */
+        const int a0 = algo(), shown = shownAlgo.load();
+        const bool tglobal = raw[(size_t)X_TGLOBAL]->load() > 0.5f;
         for (int i = 0; i < FK_NP; i++) {
-            p[i] = engineValue(i);
+            p[i] = (a0 != shown && i < FK_NPA && !(i == P_TIME && tglobal)) ? withMidi(i, slots[(size_t)a0][(size_t)i]) : engineValue(i);
             if (p[i] != sent[i]) { sent[i] = p[i]; ch = true; }
         }
         if (ch) engine.params(p);
@@ -219,12 +229,16 @@ void FkProcessor::loadSlot(int a)
 void FkProcessor::selectAlgo(int a)
 {
     a = juce::jlimit(0, FK_NALGO - 1, a);
-    if (a != shownAlgo) {
-        saveSlot(shownAlgo);
-        loadSlot(a);
-        shownAlgo = a;
+    if (a == shownAlgo) {
+        setNorm(X_ALGO, params[(size_t)X_ALGO]->convertTo0to1((float)(a + 1)));
+        return;
     }
-    setNorm(X_ALGO, params[(size_t)X_ALGO]->convertTo0to1((float)(a + 1)));
+    /* the algorithm first, then its knobs: the engine fades the old one out and takes the new knobs with the new one
+       (the knobs first reached the old algorithm for a moment: its SEED changed under it and it crackled) */
+    saveSlot(shownAlgo);
+    setNorm(X_ALGO, params[(size_t)X_ALGO]->convertTo0to1((float)(a + 1)));   /* (the audio takes slots[a] meanwhile) */
+    loadSlot(a);
+    shownAlgo = a;
 }
 
 void FkProcessor::handleAsyncUpdate()
@@ -232,7 +246,7 @@ void FkProcessor::handleAsyncUpdate()
     int a = algo();
     if (a == shownAlgo) return;
     saveSlot(shownAlgo);
-    loadSlot(a);
+    loadSlot(a);                             /* (the audio took slots[a] since the change; now the knobs show them) */
     shownAlgo = a;
 }
 
@@ -270,10 +284,10 @@ void FkProcessor::recallSnap(int s)
     if (s < 0 || s >= NSNAP || !snaps[(size_t)s].used) return;
     const auto &sn = snaps[(size_t)s];
     if (sn.algo != shownAlgo) saveSlot(shownAlgo);
-    shownAlgo = sn.algo;
-    for (int i = 0; i < FK_NP; i++) setNorm(i, sn.v[(size_t)i]);
     for (int i = 0; i < FK_NPA; i++) slots[(size_t)sn.algo][(size_t)i] = sn.v[(size_t)i];
-    setNorm(X_ALGO, params[(size_t)X_ALGO]->convertTo0to1((float)(sn.algo + 1)));
+    setNorm(X_ALGO, params[(size_t)X_ALGO]->convertTo0to1((float)(sn.algo + 1)));   /* (the algorithm first, as above) */
+    for (int i = 0; i < FK_NP; i++) setNorm(i, sn.v[(size_t)i]);
+    shownAlgo = sn.algo;
     lastSnap = s;
 }
 

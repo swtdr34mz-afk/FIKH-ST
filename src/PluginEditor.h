@@ -76,10 +76,16 @@ public:
     Toggle(Panel &p, bool right);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool right;
     int position() const;
     void setPosition(int pos);
+    void clickAt(float t);                   /* a click at t (0 top .. 1 bottom of the switch) */
+private:
+    int dragFrom = 1;
+    bool dragged = false;
 };
 
 /* the three bank lamps between the toggles */

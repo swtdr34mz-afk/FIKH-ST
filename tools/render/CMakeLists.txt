@@ -27,7 +27,7 @@ set(FK_DEFS
     JUCE_MODAL_LOOPS_PERMITTED=0)
 juce_add_binary_data(FkStRenderData SOURCES
     ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
-foreach(t fkst_render fkst_ui_test)
+foreach(t fkst_render fkst_ui_test fkst_race_test)
     juce_add_console_app(${t} PRODUCT_NAME "${t}")
     target_include_directories(${t} PRIVATE ${R}/dsp ${R}/src)
     target_compile_definitions(${t} PRIVATE ${FK_DEFS})
@@ -35,3 +35,4 @@ foreach(t fkst_render fkst_ui_test)
 endforeach()
 target_sources(fkst_render PRIVATE render.cpp ${FK_SRC})
 target_sources(fkst_ui_test PRIVATE ui_test.cpp ${FK_SRC})
+target_sources(fkst_race_test PRIVATE race_test.cpp ${FK_SRC})
