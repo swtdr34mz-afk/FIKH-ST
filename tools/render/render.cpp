@@ -39,6 +39,12 @@ int main(int argc, char **argv)
         panel.setTransform({});
         if (secs > 0.0f) {
             proc.param(FkProcessor::X_HOLD)->setValueNotifyingHost(1.0f);
+            /* the LFOs at work: 1 on MORPH (sine), 2 on FIELD (triangle), 3 on SCAN (drift) */
+            auto set = [&](int k, int w, float v) { auto *p = proc.param(FkProcessor::lfoParam(k, w)); p->setValueNotifyingHost(p->convertTo0to1(v)); };
+            auto dest = [&](int prm) { for (int c = 0; c < FkProcessor::destNames().size(); c++) if (FkProcessor::destParam(c) == prm) return (float)c; return 0.0f; };
+            set(0, FkProcessor::L_DEST, dest(P_MORPH)); set(0, FkProcessor::L_DEPTH, 0.75f); set(0, FkProcessor::L_RATE, 0.45f);
+            set(1, FkProcessor::L_DEST, dest(P_FIELD)); set(1, FkProcessor::L_DEPTH, 0.35f); set(1, FkProcessor::L_SHAPE, 1.0f); set(1, FkProcessor::L_RATE, 0.62f);
+            set(2, FkProcessor::L_DEST, dest(P_SCAN)); set(2, FkProcessor::L_DEPTH, 0.8f); set(2, FkProcessor::L_SHAPE, 6.0f); set(2, FkProcessor::L_RATE, 0.3f);
             juce::AudioBuffer<float> buf(2, 512);
             juce::MidiBuffer midi;
             midi.addEvent(juce::MidiMessage::noteOn(1, 43, (juce::uint8)100), 0);

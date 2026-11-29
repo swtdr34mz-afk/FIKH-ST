@@ -29,6 +29,23 @@ public:
     void freeze(bool on);
     void allOff();
 
+    /* the four LFOs (each a value per parameter added after the engine's smoothing, so fast ones arrive): their
+       settings, the host's tempo for the synced ones */
+    static constexpr int NLFO = 4;
+    enum Shape { SINE, TRI, SAW, RAMP, SQUARE, SH, DRIFT, NSHAPE };
+    struct Lfo {
+        float hz = 1.0f;                 /* free running */
+        float beats = 1.0f;              /* synced: one cycle in beats */
+        bool sync = false;
+        int shape = SINE;
+        float depth = 0.0f;              /* -1..1: of the parameter's whole range */
+        int dest = -1;                   /* the parameter (FK_PARAMS index), -1 none */
+    };
+    void setLfo(int k, const Lfo &l) { lfos[k] = l; }
+    void transport(double bpm, double ppq, bool playing);
+    float lfoOut[NLFO] = {};             /* (the panel: each LFO's value, -1..1) */
+    float modNow[FK_NP] = {};            /* (the panel: the offset on each parameter) */
+
     /* n samples at the host's rate; the commands above, given before, are applied first */
     void render(float *l, float *r, int n);
 
@@ -57,6 +74,12 @@ private:
     float cutoff = 1.0f;
 
     void produce(int n);                             /* (state loaded) n core samples into the ring */
+    void tickLfos(int n);                            /* (state loaded) the LFOs on by n core samples, into the core */
+    Lfo lfos[NLFO];
+    double lph[NLFO] = {}, ppqNow = 0.0, tbpm = 120.0;
+    bool tplaying = false, modded = false;
+    float shv[NLFO][2] = {}, lsm[NLFO] = {};
+    unsigned int lrng = 0x1234567u;
     void apply();                                    /* (state loaded) the commands */
     static std::mutex &coreLock();
 };

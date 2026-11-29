@@ -101,7 +101,7 @@ public:
 class Button : public Control
 {
 public:
-    enum Kind { SWITCH, RADIO, ACTION };
+    enum Kind { SWITCH, RADIO, ACTION, CYCLE };
     Button(Panel &p, Kind k, int param, juce::String label, juce::Colour lamp, int radioValue = 0);
     std::function<void(const juce::ModifierKeys &)> onPress;
     std::function<bool()> lit, blink;
@@ -156,6 +156,20 @@ private:
     juce::Image grid;
 };
 
+/* an LFO's little dot-matrix: its wave, where it is now, and where it goes (a click: the target; scroll: the next) */
+class LfoView : public juce::Component
+{
+public:
+    LfoView(Panel &p, int k) : panel(p), lfo(k) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+private:
+    Panel &panel;
+    int lfo;
+    juce::Image grid;
+};
+
 /* the VOL meters: left and right, red lamps; the last lamp is the clip */
 class Meters : public juce::Component
 {
@@ -195,7 +209,8 @@ public:
     juce::uint32 touchedAt = 0;
     juce::uint32 frame = 0;
     bool storeArmed = false;
-    static constexpr int W = 1600, H = 1080;
+    static constexpr int W = 1600, H = 1290;
+    static constexpr float MOD_Y = 1068.0f, MOD_H = 200.0f;   /* the LFO band, under the console */
     static const juce::Colour RED, AMBER, CHROME, LABEL;
     static std::vector<szoom::Section> zoomSections();   /* (the section zoom: the console's three parts) */
 private:
@@ -206,6 +221,8 @@ private:
     Scanner scanner{ *this };
     Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
     Meters meters{ *this };
+    std::vector<std::unique_ptr<LfoView>> lfoViews;
+    std::array<bool, FK_NP + 1> modWas{};
     Grime grime;
     Light light;
     juce::Image face, console, tag;

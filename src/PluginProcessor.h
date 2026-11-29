@@ -40,7 +40,18 @@ public:
     void setStateInformation(const void *data, int sizeInBytes) override;
 
     /* the parameters: the engine's FK_NP (index i: WARP .. STRETCH), then ALGO, HOLD, FREEZE, TIME GLOBAL */
-    enum { X_ALGO = FK_NP, X_HOLD, X_FREEZE, X_TGLOBAL, NPARAMS };
+    enum { X_ALGO = FK_NP, X_HOLD, X_FREEZE, X_TGLOBAL, X_LFO, NPARAMS = X_LFO + 4 * 5 };
+    /* the four LFOs: per LFO its RATE, DEPTH, SHAPE, DEST, SYNC */
+    enum { L_RATE, L_DEPTH, L_SHAPE, L_DEST, L_SYNC, L_N };
+    static int lfoParam(int k, int what) { return X_LFO + k * L_N + what; }
+    static const juce::StringArray &shapeNames();
+    static const juce::StringArray &destNames();    /* OFF, then the targets */
+    static int destParam(int choice);                /* the target's parameter, -1 OFF */
+    static const juce::StringArray &syncNames();
+    static float syncBeats(int choice);
+    juce::String paramText(int i) const;             /* a parameter's value as the panel shows it */
+    std::atomic<float> lfoNow[4]{};                  /* (the panel: each LFO's value) */
+    std::atomic<float> modNow[FK_NP]{};              /* (the panel: the LFOs' offset on each parameter) */
     juce::AudioProcessorValueTreeState apvts;
     static juce::String paramId(int i);
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }

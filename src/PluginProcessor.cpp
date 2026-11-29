@@ -7,11 +7,15 @@
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String FkProcessor::paramId(int i)
 {
-    static const char *const IDS[NPARAMS] = {
+    static const char *const IDS[X_LFO] = {
         "warp", "span", "morph", "fuse", "mix", "feed", "form", "time", "field", "cell", "attack", "release",
         "glide", "drift", "width", "level", "seed", "scan",
         "vmix", "vdecay", "vx", "vfilter", "vmode", "vdepth", "vrate", "vstretch",
         "algo", "hold", "freeze", "timeglobal" };
+    if (i >= X_LFO) {
+        static const char *const W[L_N] = { "rate", "depth", "shape", "dest", "sync" };
+        return "lfo" + juce::String((i - X_LFO) / L_N + 1) + W[(i - X_LFO) % L_N];
+    }
     return IDS[i];
 }
 
@@ -34,6 +38,63 @@ juce::String FkProcessor::valueText(int i, float u, int algo)
     fk_value_text_a(i, juce::jlimit(0, 127, (int)std::lround(u * 127.0f)), algo, t);
     if (t[0] == 0) return juce::String((int)std::lround(u * 100.0f)) + "%";
     return t;
+}
+
+/* ------------------------------------------------------------------------------------ LFOs --- */
+const juce::StringArray &FkProcessor::shapeNames()
+{
+    static const juce::StringArray n{ "SINE", "TRIANGLE", "SAW", "RAMP", "SQUARE", "S&H", "DRIFT" };
+    return n;
+}
+static std::vector<int> &destList()
+{
+    static std::vector<int> v = [] {
+        std::vector<int> d;
+        for (int i = 0; i < FK_NP; i++)
+            if (i != P_VMODE) d.push_back(i);
+        return d;
+    }();
+    return v;
+}
+const juce::StringArray &FkProcessor::destNames()
+{
+    static const juce::StringArray n = [] {
+        juce::StringArray a{ "OFF" };
+        for (int i : destList()) a.add(i >= FK_NPA ? "VERB " + juce::String(FK_PARAMS[i].name) : juce::String(FK_PARAMS[i].name));
+        return a;
+    }();
+    return n;
+}
+int FkProcessor::destParam(int c) { return c <= 0 || c > (int)destList().size() ? -1 : destList()[(size_t)c - 1]; }
+const juce::StringArray &FkProcessor::syncNames()
+{
+    static const juce::StringArray n{ "16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/32" };
+    return n;
+}
+float FkProcessor::syncBeats(int c)
+{
+    static const float b[] = { 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 2.0f / 3.0f, 0.5f, 1.0f / 3.0f, 0.25f, 0.125f };
+    return b[juce::jlimit(0, 11, c)];
+}
+static float lfoHz(float u) { return 0.02f * std::pow(2.0f, u * 10.0f); }   /* 0.02 .. 20 Hz */
+static juce::String hzText(float hz)
+{
+    return hz < 1.0f ? juce::String(hz, 2) + " HZ" : hz < 10.0f ? juce::String(hz, 1) + " HZ" : juce::String((int)std::lround(hz)) + " HZ";
+}
+
+juce::String FkProcessor::paramText(int i) const
+{
+    if (i >= X_LFO) {
+        int k = (i - X_LFO) / L_N, w = (i - X_LFO) % L_N;
+        float u = norm(i);
+        if (w == L_RATE) {
+            if (norm(lfoParam(k, L_SYNC)) > 0.5f) return syncNames()[juce::jlimit(0, 11, (int)std::lround(u * 11.0f))];
+            return hzText(lfoHz(u));
+        }
+        if (w == L_DEPTH) { int d = (int)std::lround((u * 2.0f - 1.0f) * 100.0f); return (d > 0 ? "+" : "") + juce::String(d) + "%"; }
+        return param(i)->getCurrentValueAsText().toUpperCase();
+    }
+    return valueText(i, norm(i), algo());
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout FkProcessor::createLayout()
@@ -59,6 +120,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout FkProcessor::createLayout()
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{ "hold", 1 }, "HOLD", false));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{ "freeze", 1 }, "FREEZE", false));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{ "timeglobal", 1 }, "TIME GLOBAL", false));
+    for (int k = 0; k < 4; k++) {
+        juce::String n = "LFO " + juce::String(k + 1) + " ";
+        layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ paramId(lfoParam(k, L_RATE)), 1 }, n + "RATE",
+            juce::NormalisableRange<float>(0.0f, 1.0f), 0.55f,
+            juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) { return hzText(lfoHz(v)); })));
+        layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ paramId(lfoParam(k, L_DEPTH)), 1 }, n + "DEPTH",
+            juce::NormalisableRange<float>(0.0f, 1.0f), 0.5f,
+            juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
+                int d = (int)std::lround((v * 2.0f - 1.0f) * 100.0f); return (d > 0 ? "+" : "") + juce::String(d) + "%"; })));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{ paramId(lfoParam(k, L_SHAPE)), 1 }, n + "SHAPE", shapeNames(), 0));
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{ paramId(lfoParam(k, L_DEST)), 1 }, n + "DEST", destNames(), 0));
+        layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{ paramId(lfoParam(k, L_SYNC)), 1 }, n + "SYNC", false));
+    }
     return layout;
 }
 
@@ -176,6 +250,29 @@ void FkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     };
     sendAll();
     if (panicRequest.exchange(0)) engine.allOff();
+    for (int k = 0; k < 4; k++) {
+        FikhEngine::Lfo L;
+        float ru = raw[(size_t)lfoParam(k, L_RATE)]->load();
+        L.sync = raw[(size_t)lfoParam(k, L_SYNC)]->load() > 0.5f;
+        L.hz = lfoHz(ru);
+        L.beats = syncBeats((int)std::lround(ru * 11.0f));
+        L.shape = juce::jlimit(0, (int)FikhEngine::NSHAPE - 1, (int)std::lround(raw[(size_t)lfoParam(k, L_SHAPE)]->load()));
+        float d = raw[(size_t)lfoParam(k, L_DEPTH)]->load() * 2.0f - 1.0f;
+        L.depth = std::abs(d) < 0.01f ? 0.0f : d;
+        L.dest = destParam((int)std::lround(raw[(size_t)lfoParam(k, L_DEST)]->load()));
+        engine.setLfo(k, L);
+    }
+    {
+        double bpm = 0.0, ppq = 0.0;
+        bool playing = false;
+        if (auto *ph = getPlayHead())
+            if (auto pos = ph->getPosition()) {
+                if (auto b = pos->getBpm()) bpm = *b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        engine.transport(bpm, ppq, playing);
+    }
 
     float *l = buffer.getWritePointer(0);
     float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
@@ -198,6 +295,8 @@ void FkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     env.store(engine.env);
     note.store(engine.note);
     soundingAlgo.store(engine.curAlgo);
+    for (int k = 0; k < 4; k++) lfoNow[k].store(engine.lfoOut[k]);
+    for (int i = 0; i < FK_NP; i++) modNow[i].store(engine.modNow[i]);
     int w = scopeW.load();
     for (int i = 0; i < n; i++) { scope[w] = 0.5f * (l[i] + r[i]); w = (w + 1) & (SCOPE - 1); }
     scopeW.store(w);

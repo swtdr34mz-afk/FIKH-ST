@@ -44,6 +44,10 @@ Unofficial: not by Forge TME or Walrus Audio. No code, sound or artwork of their
   TIME. **INIT:** der Algorithmus zurück, wie er anfängt.
 - **Snapshots:** STORE, dann eine Nummer (oder Shift + Nummer) legt den ganzen Klang ab; eine Nummer holt ihn. Sie
   werden mit dem Projekt gespeichert.
+- **LFOs** (unten, LFO 1–4): jeder auf jeden Regler. Aufs kleine Display klicken (oder darauf scrollen) wählt das
+  Ziel, Rechtsklick: MIDI Learn. RATE 0,02–20 Hz oder mit SYNC im Takt der DAW (16 Takte bis 1/32, auch Triolen),
+  DEPTH in beide Richtungen, SHAPE: SINE, TRIANGLE, SAW, RAMP, SQUARE, S&H, DRIFT (Shift-Klick: zurück). Ein
+  modulierter Regler zeigt mit einer orangen Lampe auf seinem Ring, wo der Wert gerade steht.
 - **MIDI:** Noten auf allen Kanälen (mono, die letzte gewinnt), Pitch Bend ±2, Mod-Rad schiebt MORPH von der
   Reglerstellung nach oben, CC 74 schiebt FIELD um die Reglerstellung herum (der Regler bleibt frei).
 - Das Fenster lässt sich an der Ecke größer und kleiner ziehen; die Größe bleibt mit dem Projekt.
