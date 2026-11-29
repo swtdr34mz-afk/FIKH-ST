@@ -16,8 +16,8 @@ Unofficial: not by Forge TME or Walrus Audio. No code, sound or artwork of their
 
 ## Download
 
-[Releases](https://github.com/swtdr34mz-afk/FIKH-ST/releases) → the newest → **FIKHST-Windows.zip**,
-**FIKHST-macOS.zip** or **FIKHST-Linux.tar.gz**.
+[Releases](https://github.com/swtdr34mz-afk/FIKH-ST/releases) → the newest → **FIKHST-<version>-Windows.zip**,
+**FIKHST-<version>-macOS.zip** or **FIKHST-<version>-Linux.tar.gz**.
 
 ## Installieren
 
