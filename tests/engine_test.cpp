@@ -168,6 +168,36 @@ int main()
         }
     }
 
+    std::printf("the LFOs\n");
+    {
+        std::vector<float> A, B, Bl, Br;
+        { FikhEngine e; play(e, 2, 44100.0, 2.0, A, Bl); }
+        FikhEngine e;
+        FikhEngine::Lfo L;
+        L.hz = 2.0f; L.shape = FikhEngine::SINE; L.depth = 0.8f; L.dest = P_MORPH;
+        e.setLfo(0, L);
+        play(e, 2, 44100.0, 2.0, B, Br);
+        double diff = 0, peak = 0; bool bad = false;
+        for (size_t i = 0; i < A.size(); i++) { diff = std::max(diff, (double)std::fabs(A[i] - B[i])); if (!std::isfinite(B[i])) bad = true; peak = std::max(peak, (double)std::fabs(B[i])); }
+        char t[120];
+        std::snprintf(t, sizeof t, "LFO 1 on MORPH moves the sound (max diff %.3f), stays sane (peak %.2f)", diff, peak);
+        check(diff > 0.05 && !bad && peak < 1.25, t);
+        float lo = 1, hi = -1;
+        for (int i = 0; i < 2000; i++) { float l[64], r[64]; e.render(l, r, 64); lo = std::min(lo, e.lfoOut[0]); hi = std::max(hi, e.lfoOut[0]); }
+        std::snprintf(t, sizeof t, "it swings (%.2f .. %.2f) and shows its offset on MORPH", lo, hi);
+        check(lo < -0.8f && hi > 0.8f && std::fabs(e.modNow[P_MORPH]) > 0.0f, t);
+        /* synced to the host: a 1/4 LFO at 120 BPM follows the song position */
+        FikhEngine s;
+        FikhEngine::Lfo Q; Q.sync = true; Q.beats = 1.0f; Q.shape = FikhEngine::RAMP; Q.depth = 0.5f; Q.dest = P_FIELD;
+        s.setLfo(0, Q);
+        double beat = 10.0;
+        float l[64], r[64];
+        for (int i = 0; i < 40; i++) { s.transport(120.0, beat, true); s.render(l, r, 64); beat += 64.0 / 44100.0 * 2.0; }
+        double ph = beat - std::floor(beat);
+        std::snprintf(t, sizeof t, "synced: a 1/4 ramp follows the song position (%.2f, expected %.2f)", s.lfoOut[0], 2.0 * ph - 1.0);
+        check(std::fabs(s.lfoOut[0] - (float)(2.0 * ph - 1.0)) < 0.12f, t);
+    }
+
     std::printf("the sample rate\n");
     for (int a : {0, 4, 13}) {
         std::vector<float> L, R;

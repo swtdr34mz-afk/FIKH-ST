@@ -48,7 +48,9 @@ static struct {
     float sd_g;                          /* (VST) ein neuer SEED: der Generator kurz aus, neu gewürfelt, wieder ein */
     int sd_dir, sd_want;
     float diff_s, dmod_s;
-    int clr_proc;                        /* (VST) der Prozessor wird geleert: danach seine Zustände auf null */                /* (VST) Diffusion und Delay-Modulation des Prozessors, gleitend */
+    int clr_proc;
+    float mod[FK_NP];                    /* (VST) die LFOs: Versatz je Parameter (0..1-Einheiten), nach dem Glätten */
+    int mod_seed;                        /* (VST) ihr Versatz auf SEED, in Würfen */                        /* (VST) der Prozessor wird geleert: danach seine Zustände auf null */                /* (VST) Diffusion und Delay-Modulation des Prozessors, gleitend */
     int use_f;
     float tgt[FK_NP];                    /* die Ziele, normiert */
     fk_vals v;                           /* geglättet, mit DRIFT */
@@ -244,18 +246,30 @@ void fk_algo(int a)
     E.xf_dir = -1.0f;                    /* ausblenden; gewechselt wird, wenn es still ist */
 }
 
+static void seed_check(void);
 static void targets(void)
 {
     int i;
     for (i = 0; i < FK_NP; i++)
         E.tgt[i] = E.use_f ? (FK_PARAMS[i].bip ? fk_bip_f(E.ftgt[i]) : E.ftgt[i])
                            : FK_PARAMS[i].bip ? fk_bip(E.raw[i]) : (float)E.raw[i] / 127.0f;
+    seed_check();
+}
+
+/* der Wurf, der gelten soll: SEED, dazu der Versatz der LFOs (VST) */
+static int seed_now(void)
+{
+    int s = (int)E.raw[P_SEED] + E.mod_seed;
+    return s < 0 ? 0 : s > 127 ? 127 : s;
+}
+static void seed_check(void)
+{
     if (E.seed < 0)                      /* (beim Wechsel des Algorithmus: es ist still) */
-        reseed(E.raw[P_SEED]);
-    else if ((E.sd_dir ? E.sd_want : E.seed) != (int)E.raw[P_SEED]) {
+        reseed(seed_now());
+    else if ((E.sd_dir ? E.sd_want : E.seed) != seed_now()) {
         /* ein neuer Wurf, während es klingt: die Versätze springen, das knackte. Der Generator blendet kurz aus
            (5 ms), wird neu gewürfelt und blendet wieder ein (15 ms); Delay und Hall klingen dabei weiter */
-        E.sd_want = E.raw[P_SEED];
+        E.sd_want = seed_now();
         E.sd_dir = -1;
     }
 }
@@ -410,6 +424,24 @@ static void block_controls(int n)
     E.v.vrate = E.sm[P_VRATE];
     E.v.vstretch = E.sm[P_VSTRETCH];
     E.v.scan = fk_clamp(E.sm[P_SCAN] + E.mac_v[1] * 0.14f * dk, 0.0f, 1.0f);
+    {   /* (VST) die LFOs: auf den geglätteten Wert, ohne Glätten (sonst kämen schnelle nicht an) */
+        float *f[FK_NP] = {&E.v.warp, &E.v.span, &E.v.morph, &E.v.fuse, &E.v.mix, &E.v.feed, &E.v.form, &E.v.time,
+                           &E.v.field, &E.v.cell, &E.v.atk, &E.v.rel, &E.v.glide, &E.v.drift, &E.v.width, &E.v.level,
+                           0, &E.v.scan, &E.v.vmix, &E.v.vdecay, &E.v.vx, &E.v.vfilt, 0, &E.v.vdepth, &E.v.vrate,
+                           &E.v.vstretch};
+        int q;
+        for (q = 0; q < FK_NP; q++) {
+            if (!f[q] || E.mod[q] == 0.0f)
+                continue;
+            if (FK_PARAMS[q].bip)
+                *f[q] = fk_clamp(*f[q] + 2.0f * E.mod[q], -1.0f, 1.0f);
+            else
+                *f[q] = fk_clamp(*f[q] + E.mod[q], 0.0f, 1.0f);
+        }
+        dk = E.v.drift;
+        if (E.algo_next < 0)
+            seed_check();
+    }
     /* BASIS: die Tonhöhe gleitet (GLIDE) */
     gl = fk_glide_ms(E.v.glide);
     if (gl <= 0.0f)
@@ -640,6 +672,13 @@ void fk_state_clear(void)               /* vor fk_init: alles wie beim Einschalt
     fk_zero(ap_w, sizeof ap_w);
     fk_zero(gl, sizeof gl);
     fk_zero(gr, sizeof gr);
+}
+void fk_mod(const float m[FK_NP])
+{
+    int i;
+    for (i = 0; i < FK_NP; i++)
+        E.mod[i] = fk_clamp(m[i], -1.0f, 1.0f);
+    E.mod_seed = (int)(E.mod[P_SEED] * 127.0f + (E.mod[P_SEED] < 0.0f ? -0.5f : 0.5f));
 }
 unsigned long fk_state_size(void) { return (unsigned long)sizeof(fk_state_t); }
 void fk_state_save(void *dst)

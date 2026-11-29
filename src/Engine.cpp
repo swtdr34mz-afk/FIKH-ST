@@ -102,11 +102,64 @@ void FikhEngine::apply()
     cmds.clear();
 }
 
+void FikhEngine::transport(double bpm, double ppq, bool playing)
+{
+    if (bpm > 1.0) tbpm = bpm;
+    if (playing) ppqNow = ppq;
+    tplaying = playing;
+}
+
+void FikhEngine::tickLfos(int n)
+{
+    float m[FK_NP] = {};
+    bool any = false;
+    const double dt = (double)n / 44100.0;
+    if (tplaying) ppqNow += dt * tbpm / 60.0;
+    for (int k = 0; k < NLFO; k++) {
+        const Lfo &L = lfos[k];
+        double prev = lph[k];
+        if (L.sync && tplaying && L.beats > 0.0f) {
+            double ph = ppqNow / (double)L.beats;
+            lph[k] = ph - std::floor(ph);
+        } else {
+            double hz = L.sync ? tbpm / 60.0 / std::max(0.001f, L.beats) : (double)L.hz;
+            lph[k] += hz * dt;
+            lph[k] -= std::floor(lph[k]);
+        }
+        if (lph[k] < prev) {                         /* a new cycle: the random shapes take their next value */
+            lrng = lrng * 1664525u + 1013904223u;
+            shv[k][0] = shv[k][1];
+            shv[k][1] = (float)(lrng >> 8) / 8388608.0f - 1.0f;
+        }
+        const float p = (float)lph[k];
+        float v;
+        switch (L.shape) {
+        case SINE: v = std::sin(6.2831853f * p); break;
+        case TRI: v = 1.0f - 4.0f * std::abs(p + 0.25f - std::floor(p + 0.25f) - 0.5f); break;
+        case SAW: v = 1.0f - 2.0f * p; break;
+        case RAMP: v = 2.0f * p - 1.0f; break;
+        case SQUARE: v = p < 0.5f ? 1.0f : -1.0f; break;
+        case SH: v = shv[k][1]; break;
+        default: { float t = 0.5f - 0.5f * std::cos(3.14159265f * p); v = shv[k][0] + (shv[k][1] - shv[k][0]) * t; } break;
+        }
+        lsm[k] += (v - lsm[k]) * 0.6f;               /* (the edges softened a hair: no click from a square or a step) */
+        lfoOut[k] = lsm[k];
+        if (L.dest >= 0 && L.dest < FK_NP && L.depth != 0.0f) {
+            m[L.dest] += L.depth * lsm[k];
+            any = true;
+        }
+    }
+    for (int i = 0; i < FK_NP; i++) modNow[i] = m[i];
+    if (any || modded) fk_mod(m);
+    modded = any;
+}
+
 void FikhEngine::produce(int n)
 {
     float l[FK_BLOCK_MAX], r[FK_BLOCK_MAX];
     while (n > 0) {
         int c = std::min(n, 64);
+        tickLfos(c);
         fk_render(l, r, c);
         for (int i = 0; i < c; i++) {
             int k = (int)((made + i) & (RING - 1));
@@ -128,6 +181,7 @@ void FikhEngine::render(float *l, float *r, int n)
         int done = 0;
         while (done < n) {
             int c = std::min(n - done, 64);   /* (short blocks: the controls glide in finer steps) */
+            tickLfos(c);
             fk_render(l + done, r + done, c);
             done += c;
         }

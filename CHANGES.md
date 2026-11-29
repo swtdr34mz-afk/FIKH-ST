@@ -5,6 +5,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.3.0
+- New: four LFOs in a band under the console, each assignable to any knob (WARP, SPAN, MORPH, FUSE, DRIFT, SEED, SCAN, FIELD, MIX, FEED, FORM, TIME, CELL, the VCA and motion, every VERB knob). Per LFO: RATE (0.02 to 20 Hz, or synced to the DAW from 16 bars to 1/32, triplets too), DEPTH (both ways), seven shapes (SINE, TRIANGLE, SAW, RAMP, SQUARE, S&H, DRIFT) and SYNC.
+- Click an LFO's little display to pick its target (or scroll on it); right click for MIDI learn and automation. Several LFOs may share a target, their swings add up.
+- You see them work: a modulated knob shows an amber lamp on its ring where the value is right now, and each LFO's display draws its wave and where it is.
+- The LFOs act after the engine's smoothing, so fast ones arrive in full; an LFO on SEED throws new seeds without crackle.
+
 ## 0.2.1
 - Fixed: the toggle switches can always be flipped back. A click on the lever (or at the end of its way) moves it back toward the middle, a click above or below the nut moves it a step up or down, a click on the nut sets it to the middle; or drag it up and down like a real one.
 - Fixed: no more crackle when the algorithm changes while it sounds (the toggles, the bank lamps, the list, snapshots or automation). The new algorithm's knob settings no longer reach the old one for a moment, and the processor's loop glides into the new algorithm instead of jumping.

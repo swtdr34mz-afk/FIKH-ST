@@ -134,6 +134,21 @@ void Knob::paint(juce::Graphics &g)
             }
         }
     }
+    /* the LFOs at work: where the value is now, an amber lamp on the ring and the way to it */
+    if (param < FK_NP && size != ENCODER) {
+        float m = panel.proc.modNow[param].load();
+        if (std::abs(m) > 0.002f) {
+            const float rr = R + (size == SMALL ? 8.0f : 10.0f), vm = juce::jlimit(0.0f, 1.0f, v + m);
+            const float a0 = -0.75f * PI + 1.5f * PI * v, a1 = -0.75f * PI + 1.5f * PI * vm;
+            juce::Path arc;
+            arc.addCentredArc(cx, cy, rr, rr, 0.0f, std::min(a0, a1), std::max(a0, a1), true);
+            g.setColour(Panel::AMBER.withAlpha(0.35f)); g.strokePath(arc, juce::PathStrokeType(size == SMALL ? 1.6f : 2.0f));
+            float x = cx + std::sin(a1) * rr, y = cy - std::cos(a1) * rr, ds = size == SMALL ? 2.6f : 3.4f;
+            g.setColour(Panel::AMBER.withAlpha(0.25f)); g.fillEllipse(x - ds * 2.4f, y - ds * 2.4f, ds * 4.8f, ds * 4.8f);
+            g.setColour(Panel::AMBER); g.fillEllipse(x - ds, y - ds, ds * 2, ds * 2);
+            g.setColour(Colour(0xfffff0d0)); g.fillEllipse(x - ds * 0.45f, y - ds * 0.5f, ds * 0.9f, ds * 0.8f);
+        }
+    }
     /* the pointer: a lit red line on the black cap */
     const float rc = fk_3d::KNOB_CAP * d, ccy = cy + fk_3d::KNOB_DROP * d;   /* the cap, as it shows */
     const float sx = std::sin(a), sy = -std::cos(a);
@@ -161,6 +176,7 @@ void Knob::mouseUp(const juce::MouseEvent &) { if (!menuClick) end(); menuClick 
 void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 {
     if (e.mods.isPopupMenu()) return;
+    if (param >= FK_NP) { begin(); setValue(panel.proc.param(param)->getDefaultValue()); end(); return; }
     begin(); setValue(initOf(param, panel.proc.algo())); end();      /* the algorithm's own starting value */
 }
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
@@ -276,6 +292,7 @@ bool Button::isLit() const
     switch (kind) {
     case SWITCH: return value() > 0.5f;
     case RADIO: return (int)std::lround(panel.proc.param(param)->convertFrom0to1(value())) == radioValue;
+    case CYCLE: return false;
     default: return lit && lit();
     }
 }
@@ -289,7 +306,12 @@ void Button::mouseDown(const juce::MouseEvent &e)
     }
     if (hostMenu(e)) return;
     begin();
-    if (kind == SWITCH) setValue(value() > 0.5f ? 0.0f : 1.0f);
+    if (kind == CYCLE) {                     /* the next choice (shift: the one before), round */
+        auto *ch = dynamic_cast<juce::AudioParameterChoice *>(panel.proc.param(param));
+        int n = ch ? ch->choices.size() : 2, c = ch ? ch->getIndex() : 0;
+        c = (c + (e.mods.isShiftDown() ? n - 1 : 1)) % n;
+        setValue(panel.proc.param(param)->convertTo0to1((float)c));
+    } else if (kind == SWITCH) setValue(value() > 0.5f ? 0.0f : 1.0f);
     else setValue(panel.proc.param(param)->convertTo0to1((float)radioValue));
     end();
     if (onPress) onPress(e.mods);
@@ -309,6 +331,7 @@ void Button::paint(juce::Graphics &g)
     }
     /* the label, printed on the cap */
     auto cap = b.reduced(2.0f);
+    const juce::String label = kind == CYCLE ? panel.proc.param(param)->getCurrentValueAsText().toUpperCase() : this->label;
     auto &F = Fonts::get();
     g.setFont(F.label(small ? 12.5f : 15.0f));
     if (on) {
@@ -397,7 +420,7 @@ void Display::paint(juce::Graphics &g)
         int p = panel.lastTouched;
         l1 = p == FkProcessor::X_ALGO ? juce::String("ALGO") : p >= FK_NPA && p < FK_NP ? "VERB " + juce::String(FK_PARAMS[p].name)
                                                                     : p < FK_NP ? juce::String(FK_PARAMS[p].name) : P.param(p)->getName(20);
-        l2 = FkProcessor::valueText(p, P.norm(p), a);
+        l2 = P.paramText(p);
         if (p == FkProcessor::X_ALGO) l2 = juce::String(a + 1).paddedLeft('0', 2) + " " + FK_ALGOS[a].name;
         l3 = FK_ALGOS[a].name;
     } else {
@@ -569,6 +592,100 @@ void Window::paint(juce::Graphics &g)
     fk_art::dustSpecks(g, r.reduced(3.0f), 2, (juce::uint32)param * 77u + 5u);
 }
 
+/* ------------------------------------------------------------------------------------- LFOs --- */
+static float shapeAt(int shape, float p)
+{
+    switch (shape) {
+    case 0: return std::sin(6.2831853f * p);
+    case 1: return 1.0f - 4.0f * std::abs(p + 0.25f - std::floor(p + 0.25f) - 0.5f);
+    case 2: return 1.0f - 2.0f * p;
+    case 3: return 2.0f * p - 1.0f;
+    case 4: return p < 0.5f ? 0.85f : -0.85f;
+    case 5: { static const float v[] = { 0.6f, -0.3f, 0.9f, -0.8f, 0.1f, 0.5f, -0.6f, 0.3f }; return v[(int)(p * 8.0f) & 7]; }
+    default: { float x = p * 4.0f; return 0.7f * std::sin(x * 2.1f) * std::cos(x * 0.7f + 1.0f); }
+    }
+}
+
+void LfoView::paint(juce::Graphics &g)
+{
+    auto &F = Fonts::get();
+    auto r = getLocalBounds().toFloat();
+    g.setColour(Colour(0x60c8ccd2)); g.drawRoundedRectangle(r.expanded(1.5f), 5.0f, 1.0f);
+    g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(r, 5.0f);
+    fk_art::redGlass(g, r.reduced(1.5f), 4.0f);
+    auto &P = panel.proc;
+    const int shape = (int)std::lround(P.param(FkProcessor::lfoParam(lfo, FkProcessor::L_SHAPE))->convertFrom0to1(P.norm(FkProcessor::lfoParam(lfo, FkProcessor::L_SHAPE))));
+    const int destC = (int)std::lround(P.param(FkProcessor::lfoParam(lfo, FkProcessor::L_DEST))->convertFrom0to1(P.norm(FkProcessor::lfoParam(lfo, FkProcessor::L_DEST))));
+    const float now = P.lfoNow[lfo].load();
+    const bool on = destC > 0 && std::abs(P.norm(FkProcessor::lfoParam(lfo, FkProcessor::L_DEPTH)) * 2.0f - 1.0f) > 0.01f;
+    auto wave = r.reduced(8.0f, 6.0f).withHeight(r.getHeight() * 0.52f).withTrimmedRight(26.0f);
+    juce::Path wp;
+    for (int i = 0; i <= 60; i++) {
+        float p = (float)i / 60.0f, x = wave.getX() + wave.getWidth() * p, y = wave.getCentreY() - shapeAt(shape, p) * wave.getHeight() * 0.45f;
+        if (i == 0) wp.startNewSubPath(x, y); else wp.lineTo(x, y);
+    }
+    juce::String dest = destC > 0 ? ">" + FkProcessor::destNames()[destC] : "> OFF";
+    dotMatrix(g, r.reduced(4.0f, 3.0f), 2.0f, Panel::RED, grid, [&](juce::Graphics &m) {
+        m.setColour(juce::Colours::white.withAlpha(on ? 1.0f : 0.55f));
+        m.strokePath(wp, juce::PathStrokeType(1.8f));
+        /* where it is now: a lamp column at the right */
+        float x = r.getRight() - 18.0f, y = wave.getCentreY() - now * wave.getHeight() * 0.45f;
+        m.setColour(juce::Colours::white.withAlpha(0.3f));
+        m.fillRect(x - 1.0f, wave.getY(), 2.0f, wave.getHeight());
+        m.setColour(juce::Colours::white);
+        m.fillEllipse(x - 4.0f, y - 4.0f, 8.0f, 8.0f);
+        m.setFont(F.mono_(15.5f));
+        m.setColour(juce::Colours::white.withAlpha(on ? 1.0f : 0.6f));
+        m.drawText(dest, r.reduced(10.0f, 4.0f).withTrimmedTop(r.getHeight() * 0.56f), juce::Justification::left, false);
+    });
+    fk_art::glassShine(g, r.reduced(1.5f), 4.0f);
+}
+
+void LfoView::mouseDown(const juce::MouseEvent &e)
+{
+    const int prm = FkProcessor::lfoParam(lfo, FkProcessor::L_DEST);
+    auto *par = panel.proc.param(prm);
+    if (e.mods.isPopupMenu()) {
+        if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
+            if (auto *host = ed->getHostContext())
+                if (auto menu = host->getContextMenuForParameter(par)) menu->showNativeMenu(ed->getMouseXYRelative());
+        return;
+    }
+    juce::PopupMenu m, gen, proc, vca, verb;
+    int cur = (int)std::lround(par->convertFrom0to1(par->getValue()));
+    auto &names = FkProcessor::destNames();
+    for (int c = 1; c < names.size(); c++) {
+        int pi = FkProcessor::destParam(c);
+        auto &sub = pi >= FK_NPA ? verb : (pi == P_MIX || pi == P_FEED || pi == P_FORM || pi == P_TIME || pi == P_CELL) ? proc
+                   : (pi == P_ATK || pi == P_REL || pi == P_GLIDE || pi == P_WIDTH || pi == P_LEVEL) ? vca : gen;
+        sub.addItem(c + 1, names[c], true, c == cur);
+    }
+    m.addItem(1, "OFF", true, cur == 0);
+    m.addSeparator();
+    m.addSubMenu("GENERATOR", gen);
+    m.addSubMenu("PROCESSOR", proc);
+    m.addSubMenu("VCA / MOTION", vca);
+    m.addSubMenu("VERB", verb);
+    juce::Component::SafePointer<LfoView> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, prm](int res) {
+        if (self == nullptr || res <= 0) return;
+        auto &P = self->panel.proc;
+        P.setNorm(prm, P.param(prm)->convertTo0to1((float)(res - 1)));
+        self->panel.touched(prm);
+    });
+}
+
+void LfoView::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
+{
+    if (wd.deltaY == 0) return;
+    const int prm = FkProcessor::lfoParam(lfo, FkProcessor::L_DEST);
+    auto *par = panel.proc.param(prm);
+    int n = FkProcessor::destNames().size(), c = (int)std::lround(par->convertFrom0to1(par->getValue()));
+    c = (c + (wd.deltaY > 0 ? n - 1 : 1)) % n;
+    panel.proc.setNorm(prm, par->convertTo0to1((float)c));
+    panel.touched(prm);
+}
+
 /* ----------------------------------------------------------------------------------- meters --- */
 void Meters::paint(juce::Graphics &g)
 {
@@ -730,6 +847,22 @@ void Panel::build()
     auto *tg = button(Button::SWITCH, FkProcessor::X_TGLOBAL, "TIME GLOBAL", AMBER, { 586, 966, 124, 40 });
     tg->small = true;
     meters.setBounds(724, 966, 300, 40); addAndMakeVisible(meters);
+    /* the LFO band: four LFOs, each RATE, DEPTH, its wave and target, SHAPE, SYNC */
+    for (int k = 0; k < 4; k++) {
+        const int x0 = 22 + k * 389, y0 = (int)MOD_Y;
+        auto v = std::make_unique<LfoView>(*this, k);
+        v->setBounds(x0 + 20, y0 + 40, 208, 74);
+        addAndMakeVisible(*v);
+        lfoViews.push_back(std::move(v));
+        auto *sh = button(Button::CYCLE, FkProcessor::lfoParam(k, FkProcessor::L_SHAPE), "SHAPE", RED, { x0 + 18, y0 + 128, 118, 44 });
+        sh->small = true;
+        sh->use = 0.25f;
+        auto *sy = button(Button::SWITCH, FkProcessor::lfoParam(k, FkProcessor::L_SYNC), "SYNC", AMBER, { x0 + 142, y0 + 128, 88, 44 });
+        sy->small = true;
+        sy->use = 0.15f;
+        knob(FkProcessor::lfoParam(k, FkProcessor::L_RATE), "RATE", K::SMALL, x0 + 272, y0 + 84);
+        knob(FkProcessor::lfoParam(k, FkProcessor::L_DEPTH), "DEPTH", K::SMALL, x0 + 348, y0 + 84)->bipolar = true;
+    }
     /* the reverb */
     for (int m = 0; m < 5; m++)
     {
@@ -800,6 +933,25 @@ void Panel::paint(juce::Graphics &g)
         g.setGradientFill(sh); g.fillRect(con);
     }
     fk_art::chrome(g, { 22.0f, 744.0f, 1556.0f, 6.0f }, 2.0f);
+    /* the LFO band under it: the same matte dashboard, four bays */
+    {
+        juce::Rectangle<float> mb(22.0f, MOD_Y, 1556.0f, MOD_H);
+        g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(mb.expanded(3.0f), 10.0f);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path cp; cp.addRoundedRectangle(mb, 8.0f);
+            g.reduceClipRegion(cp);
+            g.drawImage(console, mb, juce::RectanglePlacement::fillDestination);
+            juce::ColourGradient sh(Colour(0xc0000000), 0, mb.getY(), Colour(0x00000000), 0, mb.getY() + 22.0f, false);
+            g.setGradientFill(sh); g.fillRect(mb);
+        }
+        fk_art::chrome(g, { 22.0f, MOD_Y - 8.0f, 1556.0f, 4.0f }, 1.5f);
+        for (int k = 1; k < 4; k++) {
+            float x = 22.0f + (float)k * 389.0f;
+            g.setColour(Colour(0xff000000)); g.fillRect(x - 1.5f, MOD_Y + 16.0f, 3.0f, MOD_H - 32.0f);
+            g.setColour(Colour(0x30ffffff)); g.fillRect(x + 1.5f, MOD_Y + 16.0f, 1.0f, MOD_H - 32.0f);
+        }
+    }
     for (float x : { 555.0f, 1046.0f }) {
         g.setColour(Colour(0xff000000)); g.fillRect(x - 1.5f, con.getY() + 18.0f, 3.0f, con.getHeight() - 36.0f);
         g.setColour(Colour(0x30ffffff)); g.fillRect(x + 1.5f, con.getY() + 18.0f, 1.0f, con.getHeight() - 36.0f);
@@ -821,6 +973,8 @@ void Panel::paint(juce::Graphics &g)
     g.setColour(C_DIM);
     g.drawText("SNAPSHOTS   (STORE, THEN A NUMBER  /  SHIFT + NUMBER)", 586, 878, 440, 14, juce::Justification::left);
     title("VERB", 1072.0f, 768.0f, 472.0f);
+    for (int k = 0; k < 4; k++)
+        title("LFO " + juce::String(k + 1), 22.0f + (float)k * 389.0f + 20.0f, MOD_Y + 14.0f, 350.0f);
     g.setFont(F.heading(9.5f));
     g.setColour(Colour(0xff5c6066));
     g.drawText(juce::String::fromUTF8("VST3  \xc2\xb7  AU  \xc2\xb7  LV2  \xc2\xb7  STANDALONE"), 44, 1030, 300, 14, juce::Justification::left);
@@ -933,8 +1087,12 @@ void Panel::tick(float dt)
     for (auto &c : controls) {
         auto *b = dynamic_cast<Button *>(c.get());
         bool toggleish = dynamic_cast<Toggle *>(c.get()) || dynamic_cast<Banks *>(c.get());
-        if (c->changed() || toggleish || (b && (b->blink || b->lit || b->kind == Button::RADIO))) c->repaint();
+        bool modded = c->param < FK_NP && std::abs(proc.modNow[c->param].load()) > 0.001f;
+        if (c->changed() || toggleish || modded || modWas[(size_t)std::min(c->param, (int)FK_NP)]
+            || (b && (b->blink || b->lit || b->kind == Button::RADIO || b->kind == Button::CYCLE))) c->repaint();
     }
+    for (int i = 0; i < FK_NP; i++) modWas[(size_t)i] = std::abs(proc.modNow[i].load()) > 0.001f;
+    for (auto &v : lfoViews) v->repaint();
     seedWin.repaint();
     scanWin.repaint();
     display.repaint();
@@ -975,6 +1133,10 @@ std::vector<szoom::Section> Panel::zoomSections()
     for (auto &s : secs) {
         float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
         v.push_back({{s.x0, 752.0f, s.x1 - s.x0, 306.0f}, {s.x - 2.0f, 768.0f, tw + 16.0f, 16.0f}});
+    }
+    for (int k = 0; k < 4; k++) {                /* the LFO band: each LFO's bay */
+        float x0 = 22.0f + (float)k * 389.0f, tw = juce::GlyphArrangement::getStringWidth(f, "LFO 1") + 6.0f;
+        v.push_back({{x0, MOD_Y, 389.0f, MOD_H}, {x0 + 18.0f, MOD_Y + 14.0f, tw + 16.0f, 16.0f}});
     }
     return v;
 }

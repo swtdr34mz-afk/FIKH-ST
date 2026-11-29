@@ -93,6 +93,7 @@ void fk_init(const fk_mem *m);
 void fk_algo(int a);                     /* der Algorithmus 0..8 (mit einer kurzen Blende) */
 void fk_params(const uint8_t p[FK_NP]);  /* die Parameter (aus der Hauptschleife; die Engine glättet sie) */
 void fk_params_f(const float p[FK_NP]);  /* (VST) dasselbe stufenlos, 0..1 */
+void fk_mod(const float m[FK_NP]);     /* (VST) die LFOs: je Parameter ein Versatz, -1..1 in 0..1-Einheiten */
 void fk_state_clear(void);              /* (VST) vor fk_init: alles auf null, wie beim Einschalten */
 unsigned long fk_state_size(void);       /* (VST) der ganze Zustand einer Instanz: holen und weglegen */
 void fk_state_save(void *dst);
