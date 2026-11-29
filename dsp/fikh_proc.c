@@ -64,7 +64,16 @@ static void proc_block(const float *gl, const float *gr, float *ol, float *or_, 
     float mixa = E.v.mix * 1.5707963f, dry = fm_cosf(mixa), wet = fm_sinf(mixa) * 1.15f;
     float fb = fk_abs(E.v.feed) * 1.04f, form = E.v.form, fneg = fk_clamp(-E.v.feed * 12.0f, 0.0f, 1.0f);   /* FEED links: weich hinüber, nicht umgeschaltet */
     float dtarget = fk_clamp(fk_time_ms(E.v.time) * (FK_SR / 1000.0f), 8.0f, (float)FK_DL_N - 9000.0f);
-    float gdun = 0.22f + 0.45f * form + 0.22f * k->diff, gref = 0.38f + 0.32f * form + 0.18f * k->diff;
+    float gdun, gref, dmod;
+    {   /* (VST) was der Generator dem Prozessor mitgibt (Diffusion, Modulation des Delays), gleitet: beim Wechsel des
+           Algorithmus klingt die Schleife weiter, ein Sprung ihrer Allpässe knackte im Nachhall */
+        float ks = 1.0f - fm_expf(-(float)n / (0.04f * FK_SR));
+        E.diff_s = fm_flush(E.diff_s + (k->diff - E.diff_s) * ks);
+        E.dmod_s = fm_flush(E.dmod_s + (k->dmod - E.dmod_s) * ks);
+        gdun = 0.22f + 0.45f * form + 0.22f * E.diff_s;
+        gref = 0.38f + 0.32f * form + 0.18f * E.diff_s;
+        dmod = E.dmod_s;
+    }
     float damp = fk_lp_coef(refl ? 4200.0f : 7600.0f), hpc = fk_lp_coef(28.0f);
     float shift = E.shift_hz, cw = fm_cosf(FK_TAU * shift / FK_SR), sw = fm_sinf(FK_TAU * shift / FK_SR);
     float gw = 1600.0f + 6400.0f * form, gstep = 0.0f, crush_q = 0.0f, chl = E.ch_lfo;
@@ -122,8 +131,10 @@ static void proc_block(const float *gl, const float *gr, float *ol, float *or_, 
         E.dsm += (dtarget - E.dsm) * 0.00045f;           /* TIME gleitet: das Delay zieht die Tonhöhe mit */
         for (c = 0; c < 2; c++) {                       /* die Abgriffe gleiten je Sample (je Block sprängen sie: Knacksen) */
             int j;
-            for (j = 1; j < 4; j++)
-                E.tap[c][j] += (E.tap_t[c][j] - E.tap[c][j]) * 0.00032f;
+            for (j = 1; j < 4; j++) {          /* (VST) zweistufig: die Abgriffe fahren weich an (ein Knick knackte) */
+                E.tap_m[c][j] += (E.tap_t[c][j] - E.tap_m[c][j]) * 0.00064f;
+                E.tap[c][j] += (E.tap_m[c][j] - E.tap[c][j]) * 0.00064f;
+            }
         }
         if (fk_abs(xstep) > 0.0f) {                     /* die Blende beim Wechsel des Algorithmus */
             xg += xstep;
@@ -206,7 +217,7 @@ static void proc_block(const float *gl, const float *gr, float *ol, float *or_, 
             }
             for (c = 0; c < 2; c++) {
                 const int16_t *b = E.m.dl[c];
-                float Dm = D * (1.0f + fmv[c]), dd = Dm * (1.0f + k->dmod * 0.035f * gm), t0 = dl_read(b, E.dw, dd);
+                float Dm = D * (1.0f + fmv[c]), dd = Dm * (1.0f + dmod * 0.035f * gm), t0 = dl_read(b, E.dw, dd);
                 fmv[c] += fms[c];
                 raw0[c] = dl_read(b, E.dw, D);
                 if (refl) {

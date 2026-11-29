@@ -48,6 +48,26 @@ int main()
         ed.setSize(W * 9 / 10, H * 9 / 10);
     }
     {
+        /* the toggles: a click flips them and can always flip them back (on the lever: back toward the middle) */
+        FkProcessor proc;
+        FkEditor ed(proc);
+        fk_ui::Toggle *left = nullptr, *right = nullptr;
+        for (auto *c : ed.getPanel().getChildren())
+            if (auto *t = dynamic_cast<fk_ui::Toggle *>(c)) (t->right ? right : left) = t;
+        check(left != nullptr && right != nullptr, "the two toggles are on the panel");
+        if (left && right) {
+            proc.selectAlgo(0);
+            left->clickAt(0.2f);  bool a = proc.algo() == 3;     /* up, a click on the lever: to the middle */
+            left->clickAt(0.8f);  bool b = proc.algo() == 6;     /* below: down */
+            left->clickAt(0.8f);  bool c = proc.algo() == 3;     /* on the lever (down): back to the middle */
+            left->clickAt(0.2f);  bool d = proc.algo() == 0;     /* above: up again */
+            right->clickAt(0.8f); bool e = proc.algo() == 1;
+            right->clickAt(0.5f); bool f = proc.algo() == 1;     /* the nut: the middle (it is) */
+            right->clickAt(0.2f); bool g2 = proc.algo() == 0;
+            check(a && b && c && d && e && f && g2, "the toggles flip both ways (1 -> 4 -> 7 -> 4 -> 1 -> 2 -> 1)");
+        }
+    }
+    {
         FkProcessor proc;
         FkEditor ed(proc);
         check(std::abs(ed.getWidth() - W * 9 / 10) <= 2, "a new instance: the size last used (90 %)");

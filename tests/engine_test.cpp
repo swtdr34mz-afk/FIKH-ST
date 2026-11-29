@@ -120,6 +120,54 @@ int main()
         check(silent < 1e-6, t);
     }
 
+    std::printf("no crackle\n");
+    {
+        /* the sharpest step against the sound's own (the second difference, over its neighbourhood's level) */
+        auto spikes = [](const std::vector<float> &x, size_t a, size_t b) {
+            std::vector<double> d(x.size(), 0.0), c(x.size() + 1, 0.0);
+            for (size_t i = 2; i < x.size(); i++) d[i] = x[i] - 2 * x[i - 1] + x[i - 2];
+            for (size_t i = 0; i < x.size(); i++) c[i + 1] = c[i] + d[i] * d[i];
+            double m = 0;
+            const size_t W = 441, G = 16;
+            for (size_t i = std::max(a, W); i < b && i + W < x.size(); i++) {
+                double e = (c[i + W] - c[i + G]) + (c[i - G] - c[i - W]);
+                m = std::max(m, std::fabs(d[i]) / std::sqrt(e / (2.0 * (W - G)) + 1e-12));
+            }
+            return m;
+        };
+        for (int mode = 0; mode < 2; mode++) {
+            FikhEngine e;
+            float p[FK_NP];
+            defaults(2, p);
+            e.setSampleRate(44100.0);
+            e.params(p); e.algo(2); e.hold(true); e.noteOn(43, 100);
+            const int n = 44100 * 3, bs = 128;
+            std::vector<float> L((size_t)n), R((size_t)n);
+            int seed = FK_ALGOS[2].init[P_SEED], k = 0;
+            const int seq[] = { 4, 12, 2, 20, 21, 2 };
+            for (int i = 0; i < n; i += bs) {
+                int t = i / bs;
+                if (i >= 44100 && mode == 0 && t % 17 == 0) { seed = (seed + 1) % 128; p[P_SEED] = (float)seed / 127.0f; e.params(p); }
+                if (i >= 44100 && mode == 1 && t % 60 == 0) { int a = seq[k++ % 6]; defaults(a, p); e.params(p); e.algo(a); }
+                e.render(L.data() + i, R.data() + i, std::min(bs, n - i));
+            }
+            double before = spikes(L, 22050, 44100), during = spikes(L, 44100, (size_t)n);
+            if (mode == 1) {                      /* each change against the sound that follows it */
+                const size_t per = 60 * 128;
+                during = 0; before = 3.0;
+                for (size_t ev = ((44100 + per - 1) / per) * per; ev + per < (size_t)n; ev += per) {
+                    double nk = spikes(L, ev, ev + 3000), rk = std::max(3.0, spikes(L, ev + 3000, ev + per));
+                    if (getenv("FK_VERBOSE")) std::printf("      change at %zu: %.1f / %.1f\n", ev, nk, rk);
+                    if (nk / rk > during / before) { during = nk; before = rk; }
+                }
+            }
+            char t[160];
+            std::snprintf(t, sizeof t, "%s while it sounds: sharpest step %.1f (the sound's own %.1f)",
+                          mode == 0 ? "SEED turned" : "the algorithm changed", during, before);
+            check(during < std::max(before, 3.0) * (mode == 0 ? 2.5 : 4.0), t);
+        }
+    }
+
     std::printf("the sample rate\n");
     for (int a : {0, 4, 13}) {
         std::vector<float> L, R;

@@ -54,6 +54,8 @@ jobs:
           $r shots/panel-2x.png 1 2.0 2.0
           $r shots/panel-silent.png 14 1.0 0
           xvfb-run -a build-render/fkst_ui_test_artefacts/Release/fkst_ui_test || build-render/fkst_ui_test_artefacts/Release/fkst_ui_test
+          # no crackle when the algorithm is flipped or SEED turned while it sounds (the audio on its own thread)
+          build-render/fkst_race_test_artefacts/Release/fkst_race_test
       - uses: actions/upload-artifact@v4
         with:
           name: FIKHST-panel

@@ -45,6 +45,10 @@ static struct {
     uint8_t raw[FK_NP];
     volatile uint8_t fresh;
     float ftgt[FK_NP];                   /* (VST) die Werte des Hosts, stufenlos 0..1 */
+    float sd_g;                          /* (VST) ein neuer SEED: der Generator kurz aus, neu gewürfelt, wieder ein */
+    int sd_dir, sd_want;
+    float diff_s, dmod_s;
+    int clr_proc;                        /* (VST) der Prozessor wird geleert: danach seine Zustände auf null */                /* (VST) Diffusion und Delay-Modulation des Prozessors, gleitend */
     int use_f;
     float tgt[FK_NP];                    /* die Ziele, normiert */
     fk_vals v;                           /* geglättet, mit DRIFT */
@@ -52,7 +56,7 @@ static struct {
     int seed;                            /* der Wurf, der gerade gilt (-1: neu würfeln) */
     float r_off[8], r_off2[8], r_wave[8], r_wave2[8], r_vol[8], r_pan[8];
     int r_set;
-    float tap_t[2][4], tap[2][4];
+    float tap_t[2][4], tap[2][4], tap_m[2][4];
     /* die Noten */
     int stack[16], nstack;
     int note, gate, hold;
@@ -246,8 +250,14 @@ static void targets(void)
     for (i = 0; i < FK_NP; i++)
         E.tgt[i] = E.use_f ? (FK_PARAMS[i].bip ? fk_bip_f(E.ftgt[i]) : E.ftgt[i])
                            : FK_PARAMS[i].bip ? fk_bip(E.raw[i]) : (float)E.raw[i] / 127.0f;
-    if (E.seed != (int)E.raw[P_SEED])
+    if (E.seed < 0)                      /* (beim Wechsel des Algorithmus: es ist still) */
         reseed(E.raw[P_SEED]);
+    else if ((E.sd_dir ? E.sd_want : E.seed) != (int)E.raw[P_SEED]) {
+        /* ein neuer Wurf, während es klingt: die Versätze springen, das knackte. Der Generator blendet kurz aus
+           (5 ms), wird neu gewürfelt und blendet wieder ein (15 ms); Delay und Hall klingen dabei weiter */
+        E.sd_want = E.raw[P_SEED];
+        E.sd_dir = -1;
+    }
 }
 
 void fk_init(const fk_mem *m)
@@ -278,6 +288,7 @@ void fk_init(const fk_mem *m)
     E.rc = 1.0f;
     E.noise = 0x2545F491u;
     E.seed = -1;
+    E.sd_g = 1.0f;
     E.cs_i0 = -1;
     for (c = 0; c < 2; c++)
         for (i = 0; i < 8; i++)
@@ -289,6 +300,7 @@ void fk_init(const fk_mem *m)
         E.sm[i] = E.tgt[i];
     E.dsm = fk_time_ms(E.sm[P_TIME]) * (FK_SR / 1000.0f);
     fk_copy(E.tap, E.tap_t, sizeof E.tap);
+    fk_copy(E.tap_m, E.tap_t, sizeof E.tap_m);
     E.pitch = E.pitch_t = 48.0f;
 }
 
@@ -417,10 +429,16 @@ void fk_render(float *l, float *r, int n)
     float lg, wd;
     if (n > FK_BLOCK_MAX)
         n = FK_BLOCK_MAX;
+    if (E.sd_dir < 0 && E.sd_g <= 0.0f) {   /* still: jetzt der neue Wurf, dann wieder einblenden */
+        reseed(E.sd_want);
+        E.sd_dir = 1;
+    }
     if (E.algo_next >= 0 && E.xf <= 0.0f) {   /* still: jetzt wechseln, dann einblenden */
         E.algo = E.algo_next;
         E.algo_next = -1;
         E.seed = -1;
+        E.sd_dir = 0;                    /* (ein Wurf, der noch ausstand: kommt jetzt mit, es ist still) */
+        E.sd_g = 1.0f;
         targets();
         for (c = 0; c < 2; c++)
             for (i = 0; i < 8; i++)
@@ -443,18 +461,22 @@ void fk_render(float *l, float *r, int n)
             }
         }
         if (E.xf_out) {                  /* der Prozessor wechselt: er beginnt leer (der Hall klingt weiter) */
+            /* (VST) die Allpässe zuletzt: während die Delays geleert werden, lesen sie noch alten Inhalt in die
+               Schleife, und der kam nach dem Einblenden als Knacks wieder. Am Ende auch die Zustände noch einmal */
+            E.clr_p[E.clr_n] = (uint32_t *)(void *)E.m.ap;
+            E.clr_w[E.clr_n++] = FK_AP_N;
             E.clr_p[E.clr_n] = (uint32_t *)(void *)E.m.dl[0];
             E.clr_w[E.clr_n++] = FK_DL_N / 2u;
             E.clr_p[E.clr_n] = (uint32_t *)(void *)E.m.dl[1];
             E.clr_w[E.clr_n++] = FK_DL_N / 2u;
-            E.clr_p[E.clr_n] = (uint32_t *)(void *)E.m.ap;
-            E.clr_w[E.clr_n++] = FK_AP_N;
+            E.clr_proc = 1;
             fk_zero(E.dsp_z, sizeof E.dsp_z);
             fk_zero(E.hil, sizeof E.hil);
             fk_zero(E.hd, sizeof E.hd);
             fk_zero(E.dz, sizeof E.dz);
             fk_zero(E.hz, sizeof E.hz);
             fk_copy(E.tap, E.tap_t, sizeof E.tap);
+    fk_copy(E.tap_m, E.tap_t, sizeof E.tap_m);
         }
         if (E.xf_out)
             E.dsm = fk_clamp(fk_time_ms(E.sm[P_TIME]) * (FK_SR / 1000.0f), 8.0f, (float)FK_DL_N - 9000.0f);
@@ -474,8 +496,17 @@ void fk_render(float *l, float *r, int n)
             if (!E.clr_w[k])
                 E.clr_n--;
         }
-        if (!E.clr_n)
+        if (!E.clr_n) {
             E.xf_dir = 1.0f;             /* leer: einblenden */
+            if (E.clr_proc) {            /* (VST) die Schleife ganz still beginnen */
+                fk_zero(E.dsp_z, sizeof E.dsp_z);
+                fk_zero(E.hil, sizeof E.hil);
+                fk_zero(E.hd, sizeof E.hd);
+                fk_zero(E.dz, sizeof E.dz);
+                fk_zero(E.hz, sizeof E.hz);
+                E.clr_proc = 0;
+            }
+        }
     }
     block_controls(n);
     switch (E.algo) {
@@ -501,6 +532,18 @@ void fk_render(float *l, float *r, int n)
     case 19: gen_quad(gl, gr, n, WQ_FOLD); break;
     case 20: gen_freecl(gl, gr, n, 0); break;
     default: gen_freecl(gl, gr, n, 1); break;
+    }
+    if (E.sd_dir || E.sd_g < 1.0f) {     /* der neue Wurf: der Generator aus- und wieder eingeblendet */
+        float g = E.sd_g;
+        for (i = 0; i < n; i++) {
+            g += E.sd_dir < 0 ? -1.0f / 220.0f : E.sd_dir > 0 ? 1.0f / 660.0f : 0.0f;
+            g = fk_clamp(g, 0.0f, 1.0f);
+            gl[i] *= g * g * (3.0f - 2.0f * g);
+            gr[i] *= g * g * (3.0f - 2.0f * g);
+        }
+        E.sd_g = g;
+        if (E.sd_dir > 0 && g >= 1.0f)
+            E.sd_dir = 0;
     }
     /* das Filter: FIELD und die Resonanz, die FUSE dazugibt */
     {   /* links schließt der Tiefpass, rechts öffnet der Hochpass; die Resonanz wandert weich mit hinüber */
