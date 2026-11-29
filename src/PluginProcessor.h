@@ -60,7 +60,7 @@ public:
     int lastSnap = -1;
     std::atomic<int> panicRequest{0};
 
-    std::atomic<float> uiScale{0.62f};       /* the window's size, saved with the project */
+    std::atomic<float> uiScale{-1.0f};       /* the window's size, saved with the project; -1: never set */
     static float lastScale();
     static void rememberScale(float s);
     juce::MidiKeyboardState keyboardState;

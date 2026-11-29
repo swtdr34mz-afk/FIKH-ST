@@ -85,8 +85,9 @@ static juce::File settingsFile()
 float FkProcessor::lastScale()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", 0.62));
-    return 0.62f;
+        if (xml->hasAttribute("uiScale"))
+            return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale"));
+    return -1.0f;                        /* (never set: the editor makes it as large as the screen allows) */
 }
 void FkProcessor::rememberScale(float s)
 {
@@ -343,7 +344,10 @@ void FkProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    {
+        double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
+        uiScale.store(v > 0.0 ? (float)juce::jlimit(0.4, 1.5, v) : -1.0f);   /* (-1: never set) */
+    }
     lastSnap = xml->getIntAttribute("lastSnap", -1);
     if (auto *sl = xml->getChildByName("SLOTS")) {
         int a = 0;

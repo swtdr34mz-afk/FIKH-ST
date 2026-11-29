@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.2.2
+- Easier to read: the window opens as large as your screen comfortably allows (it was 62 % of the panel, so the print was tiny), and the small titles and legends are a little larger. A size you set yourself is kept as before.
+
 ## 0.2.1
 - Fixed: the toggle switches can always be flipped back. A click on the lever (or at the end of its way) moves it back toward the middle, a click above or below the nut moves it a step up or down, a click on the nut sets it to the middle; or drag it up and down like a real one.
 - Fixed: no more crackle when the algorithm changes while it sounds (the toggles, the bank lamps, the list, snapshots or automation). The new algorithm's knob settings no longer reach the old one for a moment, and the processor's loop glides into the new algorithm instead of jumping.
