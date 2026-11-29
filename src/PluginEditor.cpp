@@ -57,7 +57,7 @@ Fonts &Fonts::get()
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); fk_art::releaseCaches(); fk_3d::releaseCaches(); }
 juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(bold).withHeight(h)).withExtraKerningFactor(0.08f); }
-juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)).withExtraKerningFactor(0.28f); }
+juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h < 14.0f ? h * printScale : h)).withExtraKerningFactor(0.28f); }
 juce::Font Fonts::mono_(float h) const { return juce::Font(juce::FontOptions(mono).withHeight(h)).withExtraKerningFactor(0.06f); }
 
 /* ---------------------------------------------------------------------------------- control --- */
@@ -978,7 +978,7 @@ void Panel::paint(juce::Graphics &g)
     g.setFont(F.heading(9.5f));
     g.setColour(Colour(0xff5c6066));
     g.drawText(juce::String::fromUTF8("VST3  \xc2\xb7  AU  \xc2\xb7  LV2  \xc2\xb7  STANDALONE"), 44, 1030, 300, 14, juce::Justification::left);
-    g.drawText(juce::String::fromUTF8("THE FM-1 MOD FIKH-S, ITS OWN SOUND CORE"), 1250, 1030, 296, 14, juce::Justification::right);
+    g.drawText(juce::String::fromUTF8("THE FM-1 MOD FIKH-S, ITS OWN SOUND CORE"), 1100, 1030, 446, 14, juce::Justification::right);
 
     /* the top: the name in chrome, the line under it */
     {
@@ -1101,7 +1101,16 @@ void Panel::tick(float dt)
 /* ----------------------------------------------------------------------------------- editor --- */
 FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
-    const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
+    Fonts::printScale = 1.15f;           /* (the desktop panel's small print a little larger; the window opens larger too) */
+    /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
+    float s = proc.uiScale.load();
+    if (s <= 0.0f) {
+        auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
+        if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            area = d->userArea;
+        s = juce::jmin((float)(area.getWidth() - 40) / (float)Panel::W, (float)(area.getHeight() - 90) / (float)Panel::H, 1.0f);
+    }
+    s = juce::jlimit(0.4f, 1.5f, s);
     addAndMakeVisible(panel);
     zoom.setSections(Panel::zoomSections());   /* (the section zoom: a click on a part's name) */
     setResizable(true, true);

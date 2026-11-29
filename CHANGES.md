@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.3.1
+- Easier to read: the window opens as large as your screen comfortably allows (it was 62 % of the panel, so the print was tiny), and the small titles and legends are a little larger. A size you set yourself is kept as before.
+
 ## 0.3.0
 - New: four LFOs in a band under the console, each assignable to any knob (WARP, SPAN, MORPH, FUSE, DRIFT, SEED, SCAN, FIELD, MIX, FEED, FORM, TIME, CELL, the VCA and motion, every VERB knob). Per LFO: RATE (0.02 to 20 Hz, or synced to the DAW from 16 bars to 1/32, triplets too), DEPTH (both ways), seven shapes (SINE, TRIANGLE, SAW, RAMP, SQUARE, S&H, DRIFT) and SYNC.
 - Click an LFO's little display to pick its target (or scroll on it); right click for MIDI learn and automation. Several LFOs may share a target, their swings add up.
