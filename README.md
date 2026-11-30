@@ -52,6 +52,13 @@ Unofficial: not by Forge TME or Walrus Audio. No code, sound or artwork of their
   Reglerstellung nach oben, CC 74 schiebt FIELD um die Reglerstellung herum (der Regler bleibt frei).
 - Das Fenster lässt sich an der Ecke größer und kleiner ziehen; die Größe bleibt mit dem Projekt.
 
+## Phone remote
+
+**PHONE** (in the header, between the scanner bar and the plaque): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the sixteen knobs of HOME, FX, FIELD and EDIT, the reverb (mix, decay, X, filter), HOLD, FREEZE, ALL OFF and the algorithms (< >).
+Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
+private networks.
+**EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).
+
 ## Bauen
 
 ```

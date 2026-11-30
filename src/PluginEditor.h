@@ -203,6 +203,7 @@ public:
 class Panel : public juce::Component, private juce::Timer
 {
 public:
+    std::unique_ptr<juce::Component> phone;   /* PHONE: the phone remote's QR code */
     explicit Panel(FkProcessor &p);
     void paint(juce::Graphics &) override;
     void touched(int param);

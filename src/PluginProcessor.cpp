@@ -148,7 +148,30 @@ FkProcessor::FkProcessor()
     for (int a = 0; a < FK_NALGO; a++)
         for (int i = 0; i < FK_NPA; i++) slots[(size_t)a][(size_t)i] = initNorm(a, i);
     uiScale.store(lastScale());
+    setupRemote();
 }
+
+/* the phone remote: the sixteen knobs of HOME, FX, FIELD and EDIT, the reverb, HOLD and FREEZE, ALL OFF and the
+ * algorithms (< >: the host's programs) */
+void FkProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    for (auto [id, label] : {std::pair{"warp", "Warp"}, {"span", "Span"}, {"morph", "Morph"}, {"fuse", "Fuse"}})
+        remote.addParam(id, label, "HOME");
+    for (auto [id, label] : {std::pair{"mix", "Mix"}, {"feed", "Feed"}, {"form", "Form"}, {"time", "Time"}})
+        remote.addParam(id, label, "FX");
+    for (auto [id, label] : {std::pair{"field", "Field"}, {"cell", "Cell"}, {"attack", "Attack"}, {"release", "Release"}})
+        remote.addParam(id, label, "FIELD");
+    for (auto [id, label] : {std::pair{"glide", "Glide"}, {"drift", "Drift"}, {"width", "Width"}, {"level", "Level"}})
+        remote.addParam(id, label, "EDIT");
+    for (auto [id, label] : {std::pair{"vmix", "Verb Mix"}, {"vdecay", "Decay"}, {"vx", "X"}, {"vfilter", "Filter"}})
+        remote.addParam(id, label, "VERB");
+    remote.addParam("hold", "Hold", "VERB", K::toggle);
+    remote.addParam("freeze", "Freeze", "VERB", K::toggle);
+    remote.addAction("alloff", "All Off", "VERB", [this] { panicRequest = 1; }, K::pad);
+    remote.start();
+}
+
 
 FkProcessor::~FkProcessor() { cancelPendingUpdate(); }
 
