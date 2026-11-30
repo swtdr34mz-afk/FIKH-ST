@@ -7,6 +7,7 @@
  * middle; below them the console with what the FM-1 hides in its pages: the VCA and motion, HOLD, FREEZE, DICE, INIT,
  * eight snapshots, the VOL meters, and the reverb. Drawn at 1600 x 1080 and scaled to the window. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
@@ -254,5 +255,8 @@ private:
     fk_ui::Panel panel;
     szoom::Driver zoom{*this, panel, (float)fk_ui::Panel::W, (float)fk_ui::Panel::H, fk_ui::Panel::RED, fk_ui::Panel::RED};   /* (the section zoom) */
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "fikh-st", kTips };
+    swtd::HelpButton help { "fikh-st" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkEditor)
 };
