@@ -34,6 +34,7 @@ Unofficial: not by Forge TME or Walrus Audio. No code, sound or artwork of their
 - **Regler:** ziehen (Shift: fein), Doppelklick: der Startwert des Algorithmus, Mausrad. **Rechtsklick:** das Menü der
   DAW für diesen Parameter (MIDI Learn, Automation …). Das gilt auch für die Kippschalter, HOLD, FREEZE und die
   Hall-Modi.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Algorithmus:** die zwei Kippschalter wie am Modul (oben/oben = 1 … unten/unten = 9), die drei Lampen dazwischen
   sind die Bank (anklicken wechselt). BANK 3 liegt auf den Plätzen 5, 6, 8, 9. Oder: aufs Display klicken (Liste),
   am Display scrollen, oder in der DAW die Programme 01–22. Jeder Algorithmus behält seine eigenen Reglerstellungen

@@ -1122,12 +1122,21 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(Panel::W * 2 / 5, Panel::H * 2 / 5, Panel::W * 3 / 2, Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(Panel::W * s), (int)std::lround(Panel::H * s));
+    addAndMakeVisible(help);
+    help.place(0.772f, 0.04f, 0.014f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<fk_ui::Control *>(&c)) { int i = k->param; if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
 }
 
 FkEditor::~FkEditor() { FkProcessor::rememberScale(proc.uiScale.load()); }
 
 void FkEditor::resized()
 {
+    help.place(0.772f, 0.04f, 0.014f);
     float s = (float)getWidth() / (float)Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed part's) */
     if (ready) proc.uiScale.store(s);
