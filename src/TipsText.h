@@ -4,10 +4,10 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
-    { "SOURCE WARP", u8"Bend." },
-    { "WARP", u8"Bend." },
-    { "SOURCE SPAN", u8"Spread the sound." },
-    { "SPAN", u8"Spread the sound." },
+    { "SOURCE WARP", u8"Bend and spread the sound." },
+    { "WARP", u8"Bend and spread the sound." },
+    { "SOURCE SPAN", u8"Bend and spread the sound." },
+    { "SPAN", u8"Bend and spread the sound." },
     { "SOURCE MORPH", u8"The big one: moves through the algorithm's sounds. Mod wheel pushes it up." },
     { "MORPH", u8"The big one: moves through the algorithm's sounds. Mod wheel pushes it up." },
     { "SOURCE FUSE", u8"Blends the parts together." },
