@@ -722,6 +722,10 @@ Panel::Panel(FkProcessor &p) : proc(p)
 {
     setSize(W, H);
     build();
+    /* PHONE: the phone remote's QR code, in the header between the scanner bar and the plaque */
+    phone = proc.remote.makeButton(juce::Colour(0xffdcdcdc), juce::Colour(0xff19191b));
+    phone->setBounds(1094, 50, 108, 28);
+    addAndMakeVisible(*phone);
     face = fk_art::lacquer(W, H);
     console = fk_art::dashboard(1556, 306);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);

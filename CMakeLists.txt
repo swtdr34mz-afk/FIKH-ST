@@ -78,13 +78,13 @@ juce_add_binary_data(FkStData SOURCES
     res/swtdr34mz-tag.png)
 
 target_sources(FikhSt PRIVATE
-    src/PluginProcessor.cpp
+    swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
     src/Render3D.cpp
     src/Engine.cpp)
 
-target_include_directories(FikhSt PRIVATE dsp src)
+target_include_directories(FikhSt PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(FikhSt PUBLIC
     JUCE_WEB_BROWSER=0

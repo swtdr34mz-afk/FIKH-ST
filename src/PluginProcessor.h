@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include "Engine.h"
+#include "SwtdRemote.h"
 
 class FkProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
@@ -105,6 +106,13 @@ private:
     void saveSlot(int a);
     float engineValue(int i) const;          /* the parameter as the engine takes it (0..1) */
     float withMidi(int i, float v) const;    /* the mod wheel on MORPH, CC 74 on FIELD */
+
+public:
+    /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
+    swtd::remote::Remote remote{"FIKH-ST", juce::Colour(0xffff2a2a), this};
+
+private:
+    void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkProcessor)
 };
