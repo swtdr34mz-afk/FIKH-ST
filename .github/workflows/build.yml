@@ -2,12 +2,15 @@
 # Standalone) on every push, checks it with pluginval, runs the engine's tests (every algorithm, instances side by
 # side, the sample rates) and the panel's (the window's size, the algorithms' own knobs, the snapshots), renders the panel.
 # The zips are under the run's "Artifacts"; a tag v* (or a release published on GitHub) also puts them in its release.
+# Mac runners are scarce (a few at a time for the whole account): the Mac builds only on a release (tag, release,
+# manual run) and on a pull request labelled 'mac' (set right before the merge) - not on every push.
 name: build
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
   release:
     types: [published]
@@ -19,6 +22,11 @@ env:
   LINUX_DEPS: >-
     libasound2-dev libjack-jackd2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev
     libxcomposite-dev libxrender-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev ninja-build
+
+# a pull request's older runs stop when a newer one starts
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # the engine (tests/engine_test.cpp): every algorithm sounds, two instances are independent, 44.1 / 48 / 96 kHz;
@@ -65,13 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            name: Windows
-          - os: macos-15-intel
-            name: macOS
-          - os: ubuntu-22.04
-            name: Linux
+        include: ${{ fromJSON((github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'mac')) && '[{"os":"windows-latest","name":"Windows"},{"os":"macos-15-intel","name":"macOS"},{"os":"ubuntu-22.04","name":"Linux"}]' || '[{"os":"windows-latest","name":"Windows"},{"os":"ubuntu-22.04","name":"Linux"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
