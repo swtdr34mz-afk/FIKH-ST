@@ -1142,6 +1142,7 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setSize((int)std::lround(Panel::W * s), (int)std::lround(Panel::H * s));
     addAndMakeVisible(help);
     help.place(0.772f, 0.04f, 0.014f);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
