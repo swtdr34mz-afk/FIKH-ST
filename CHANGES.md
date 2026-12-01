@@ -5,6 +5,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.7.0
+- New: the algorithm is picked with a rotary SELECT switch (positions 1-9: drag, scroll or click a number) and three lit BANK buttons, instead of the two toggles and lamps.
+- The display gives the algorithm's second line the full width: long names are no longer cut off.
+
 ## 0.6.0
 - New panel layout: the knobs are now grouped in three bays of their own - GENERATOR, ALGORITHM and PROCESSOR - with the algorithm display, SELECT switches, SEED and SCAN in the middle.
 - New: three lamps in the PROCESSOR bay show which processor the current algorithm uses (DUNGEON, REFLEKTA, DISPERSOR).

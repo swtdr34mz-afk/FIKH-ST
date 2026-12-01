@@ -6,8 +6,8 @@ banks (cluster scanning, wavetables, partials, combs, grains, a 0 Hz carrier, a 
 weather, a morphing resonant body, fold bass, supersaw) run through FIELD (filter and shaper) and a VCA into a
 stereo delay with a frequency shifter in its feedback, metallic (DUNGEON), diffuse (REFLEKTA) or chirping
 (DISPERSOR), and then an ambient reverb with five modes (DREAM, DARK, RISE, LIGHT, RAIN). Eight snapshots, DICE,
-HOLD, FREEZE. The concept and the names of the controls follow the Forge TME VHIKK X; the panel is an 80s
-night-drive dashboard.
+HOLD, FREEZE. The concept follows the Forge TME VHIKK X; the panel, with its own layout, is an 80s night-drive
+dashboard.
 VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.
 
 ![FIKH-ST](docs/panel.png)

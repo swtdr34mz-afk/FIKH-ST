@@ -189,99 +189,95 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
     end();
 }
 
-/* ----------------------------------------------------------------------------------- toggle --- */
-Toggle::Toggle(Panel &p, bool r) : Control(p, FkProcessor::X_ALGO, r ? "R" : "L"), right(r) {}
-int Toggle::position() const
+/* --------------------------------------------------------------------------------- selector --- */
+namespace {
+int positionsOf(int bank, int *out)
 {
-    int pos = posOf(panel.proc.algo());
-    return right ? pos % 3 : pos / 3;
+    if (bank < 2) { for (int i = 0; i < 9; i++) out[i] = i; return 9; }
+    for (int i = 0; i < 4; i++) out[i] = B3POS[i];
+    return 4;
 }
-void Toggle::setPosition(int sp)
+}
+Selector::Selector(Panel &p) : Knob(p, FkProcessor::X_ALGO, "SELECT", Knob::LARGE) { use = 0.85f; }
+float Selector::angleOf(int pos) { return -0.75f * PI + 1.5f * PI * (float)pos / 8.0f; }
+int Selector::position() const { return posOf(panel.proc.algo()); }
+void Selector::step(int by)
 {
-    sp = juce::jlimit(0, 2, sp);
-    int a = panel.proc.algo(), pos = posOf(a);
-    int l = pos / 3, r = pos % 3;
-    if (right) r = sp; else l = sp;
-    panel.proc.selectAlgo(algoAt(bankOf(a), l * 3 + r));
+    int a = panel.proc.algo(), bank = bankOf(a), list[9], n = positionsOf(bank, list), at = 0;
+    for (int i = 0; i < n; i++) if (list[i] == posOf(a)) at = i;
+    int to = juce::jlimit(0, n - 1, at + by);
+    if (to == at) return;
+    panel.proc.selectAlgo(algoAt(bank, list[to]));
     panel.touched(FkProcessor::X_ALGO);
 }
-/* a click flips it: above the nut up a step, below it down a step; on the lever where it stands (or at the end of its
- * way) back toward the middle; on the nut: to the middle. Or drag it up or down, as a real one */
-void Toggle::mouseDown(const juce::MouseEvent &e)
+void Selector::clickAt(juce::Point<float> p)
+{
+    const float cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f, rr = diameter() * 0.5f + 22.0f;
+    int a = panel.proc.algo(), bank = bankOf(a), list[9], n = positionsOf(bank, list);
+    for (int i = 0; i < n; i++) {
+        float an = angleOf(list[i]);
+        if (p.getDistanceFrom({ cx + std::sin(an) * rr, cy - std::cos(an) * rr }) < 14.0f) {
+            if (list[i] != posOf(a)) { panel.proc.selectAlgo(algoAt(bank, list[i])); panel.touched(FkProcessor::X_ALGO); }
+            return;
+        }
+    }
+}
+void Selector::mouseDown(const juce::MouseEvent &e)
 {
     if (hostMenu(e)) return;
-    dragFrom = position();
-    dragged = false;
+    dragFrom = 0; dragSteps = 0; dragged = false;
 }
-void Toggle::mouseDrag(const juce::MouseEvent &e)
+void Selector::mouseDrag(const juce::MouseEvent &e)
 {
     if (menuClick || e.mods.isPopupMenu()) return;
-    int dy = e.getDistanceFromDragStartY();
-    if (std::abs(dy) < 10) return;
-    dragged = true;
-    int to = juce::jlimit(0, 2, dragFrom + (dy > 0 ? 1 : -1) * (std::abs(dy) > 44 ? 2 : 1));
-    if (to != position()) setPosition(to);
+    int s = -e.getDistanceFromDragStartY() / 28;     /* a detent each 28 px: up turns it right */
+    if (std::abs(e.getDistanceFromDragStartY()) > 6) dragged = true;
+    if (s != dragSteps) { step(s - dragSteps); dragSteps = s; }
 }
-void Toggle::mouseUp(const juce::MouseEvent &e)
+void Selector::mouseUp(const juce::MouseEvent &e)
 {
     if (menuClick) { menuClick = false; return; }
-    if (dragged) return;
-    clickAt((float)e.y / (float)getHeight());
+    if (!dragged) clickAt(e.position);
 }
-void Toggle::clickAt(float t)
+void Selector::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
 {
-    int p = position(), to = p;
-    if (t < 0.42f) to = p > 0 ? p - 1 : 1;
-    else if (t > 0.58f) to = p < 2 ? p + 1 : 1;
-    else to = 1;
-    if (to != p) setPosition(to);
+    if (wd.deltaY != 0) step(wd.deltaY > 0 ? 1 : -1);
 }
-void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
+void Selector::paint(juce::Graphics &g)
 {
-    if (wd.deltaY != 0) setPosition(position() + (wd.deltaY > 0 ? -1 : 1));
-}
-
-void Toggle::paint(juce::Graphics &g)
-{
-    const float cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
-    /* the positions, engraved beside it */
-    for (int i = 0; i < 3; i++) {
-        float y = cy - 34.0f + 34.0f * (float)i, x = right ? cx + 31.0f : cx - 38.0f;
-        g.setColour(Colour(0xff000000)); g.fillRect(x, y - 0.2f, 7.0f, 1.6f);
-        g.setColour(Colour(0x40ffffff)); g.fillRect(x, y + 1.2f, 7.0f, 0.6f);
-    }
-    g.setOpacity(1.0f);
-    g.drawImage(fk_3d::toggle(position(), getWidth(), getHeight(), 2.0f), getLocalBounds().toFloat());
-}
-
-/* ------------------------------------------------------------------------------------ banks --- */
-Banks::Banks(Panel &p) : Control(p, FkProcessor::X_ALGO, "BANK") {}
-void Banks::mouseDown(const juce::MouseEvent &e)
-{
-    if (hostMenu(e)) return;
-    int b = juce::jlimit(0, 2, (int)((float)e.y / (float)getHeight() * 3.0f));
-    int a = panel.proc.algo();
-    panel.proc.selectAlgo(algoAt(b, posOf(a)));
-    panel.touched(FkProcessor::X_ALGO);
-}
-void Banks::paint(juce::Graphics &g)
-{
-    int b = bankOf(panel.proc.algo());
-    const float cx = (float)getWidth() * 0.5f;
-    for (int i = 0; i < 3; i++) {
-        float cy = ((float)i + 0.5f) * (float)getHeight() / 3.0f, r = 5.0f;
-        g.setColour(Colour(0xff000000)); g.fillEllipse(cx - r - 1.5f, cy - r - 1.5f, 2 * r + 3, 2 * r + 3);
-        if (i == b) {
-            g.setColour(Panel::RED.withAlpha(0.22f)); g.fillEllipse(cx - r * 2.6f, cy - r * 2.6f, r * 5.2f, r * 5.2f);
-            juce::ColourGradient lit(Colour(0xffffd2c0), cx - 1.5f, cy - 2, Panel::RED, cx + r, cy + r, true);
-            g.setGradientFill(lit);
+    const float d = diameter(), cx = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
+    const int a = panel.proc.algo(), bank = bankOf(a), pos = posOf(a);
+    int list[9], n = positionsOf(bank, list);
+    auto has = [&](int p) { for (int i = 0; i < n; i++) if (list[i] == p) return true; return false; };
+    /* the engraved numbers, and a lamp at the one it stands on */
+    const float rr = d * 0.5f + 22.0f;
+    auto f = Fonts::get().heading(13.0f * std::min(1.2f, Fonts::printScale));
+    g.setFont(f);
+    for (int p = 0; p < 9; p++) {
+        float an = angleOf(p), x = cx + std::sin(an) * rr, y = cy - std::cos(an) * rr;
+        float tx = cx + std::sin(an) * (d * 0.5f + 9.0f), ty = cy - std::cos(an) * (d * 0.5f + 9.0f);
+        g.setColour(Colour(0xff000000)); g.fillEllipse(tx - 1.8f, ty - 1.8f, 3.6f, 3.6f);
+        juce::Rectangle<float> r(x - 12.0f, y - 9.0f, 24.0f, 18.0f);
+        if (p == pos) {
+            g.setColour(Panel::RED.withAlpha(0.13f)); g.fillEllipse(r.reduced(1.0f, -1.0f));
+            g.setColour(Colour(0xc0000000)); g.drawText(juce::String(p + 1), r.translated(0, 1), juce::Justification::centred);
+            g.setColour(Colour(0xffffb8a0)); g.drawText(juce::String(p + 1), r, juce::Justification::centred);
+            g.setColour(Panel::RED); g.fillEllipse(tx - 2.6f, ty - 2.6f, 5.2f, 5.2f);
         } else {
-            juce::ColourGradient off(Colour(0xff5a1210), cx - 1.5f, cy - 2, Colour(0xff1c0302), cx + r, cy + r, true);
-            g.setGradientFill(off);
+            g.setColour(Colour(0xc0000000)); g.drawText(juce::String(p + 1), r.translated(0, 1), juce::Justification::centred);
+            g.setColour(has(p) ? Panel::LABEL : Colour(0xff3c4045));
+            g.drawText(juce::String(p + 1), r, juce::Justification::centred);
         }
-        g.fillEllipse(cx - r, cy - r, 2 * r, 2 * r);
-        g.setColour(Colour(0x50ffffff)); g.fillEllipse(cx - 2.2f, cy - 3.4f, 2.6f, 1.8f);
     }
+    /* the pointer: a chrome-edged red bar on the cap, as a rotary switch's */
+    const float an = angleOf(pos), rc = fk_3d::KNOB_CAP * d, ccy = cy + fk_3d::KNOB_DROP * d;
+    const float sx = std::sin(an), sy = -std::cos(an), r0 = rc * 0.15f, r1 = rc * 0.92f;
+    g.setColour(Panel::RED.withAlpha(0.22f));
+    g.drawLine(cx + sx * r0, ccy + sy * r0, cx + sx * r1, ccy + sy * r1, 11.0f);
+    g.setColour(Panel::RED);
+    g.drawLine(cx + sx * r0, ccy + sy * r0, cx + sx * r1, ccy + sy * r1, 4.0f);
+    g.setColour(Colour(0xffffc9b4).withAlpha(0.85f));
+    g.drawLine(cx + sx * (r0 + 1), ccy + sy * (r0 + 1), cx + sx * (r1 - 1), ccy + sy * (r1 - 1), 1.3f);
 }
 
 /* ----------------------------------------------------------------------------------- button --- */
@@ -436,8 +432,10 @@ void Display::paint(juce::Graphics &g)
         l3 = "BANK " + juce::String(bankOf(a) + 1) + "  NOTE " + noteName(n)
              + (P.norm(FkProcessor::X_HOLD) > 0.5f ? "  HOLD" : "") + (P.norm(FkProcessor::X_FREEZE) > 0.5f ? "  FREEZE" : "");
     }
-    auto txt = r.reduced(14.0f, 8.0f).withTrimmedRight(132.0f);
-    auto sc = r.withTrimmedLeft(r.getWidth() - 132.0f).reduced(10.0f, 14.0f);
+    auto txt = r.reduced(14.0f, 8.0f);       /* (the trace beside the first line only: the second line has the width) */
+    const float w1 = juce::GlyphArrangement::getStringWidth(F.mono_(29.0f), l1);
+    const float scw = juce::jlimit(70.0f, 140.0f, txt.getWidth() - w1 - 4.0f);   /* (shorter beside a long name) */
+    auto sc = r.withTrimmedLeft(r.getWidth() - scw).withHeight(50.0f).reduced(12.0f, 9.0f);
     /* the trace: from a rising zero crossing, so it stands */
     juce::Path tr;
     {
@@ -457,7 +455,7 @@ void Display::paint(juce::Graphics &g)
     dotMatrix(g, r.reduced(6.0f, 5.0f), 1.9f, Panel::RED, grid, [&](juce::Graphics &m) {
         m.setColour(juce::Colours::white);
         m.setFont(F.mono_(29.0f));
-        m.drawText(l1, txt.withHeight(34.0f), juce::Justification::left, false);
+        m.drawFittedText(l1, txt.withTrimmedRight(scw - 4.0f).withHeight(34.0f).toNearestInt(), juce::Justification::left, 1, 0.85f);
         m.setFont(F.mono_(19.0f));
         m.setColour(juce::Colours::white.withAlpha(0.95f));
         m.drawText(l2, txt.withY(txt.getY() + 40.0f).withHeight(22.0f), juce::Justification::left, false);
@@ -762,8 +760,6 @@ Panel::Panel(FkProcessor &p) : proc(p)
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     std::vector<fk_art::UseSpot> spots;
     for (auto *k : knobs) spots.push_back({ k->centre(), k->diameter() * 0.5f, k->use, false });
-    for (auto &c : controls)
-        if (dynamic_cast<Toggle *>(c.get()) != nullptr) spots.push_back({ c->getBounds().getCentre().toFloat(), 18.0f, 0.8f, true });
     grime.img = fk_art::grime(W, H, 1.5f, 0x5EED5u, spots);
     light.img = fk_art::light(W, H, 1.0f);
     light.setBounds(0, 0, W, H);
@@ -829,13 +825,26 @@ void Panel::build()
     knob(P_FORM, "FORM", K::LARGE, 1180, 560);
     knob(P_CELL, "CELL", K::MEDIUM, 1350, 560);
     procLamps.setBounds(1418, 500, 140, 120); addAndMakeVisible(procLamps);
-    /* ALGORITHM: the display on top, under it the selector (two toggles, the bank lamps) and the windows of SEED and
+    /* ALGORITHM: the display on top, under it the selector (a rotary switch, the bank buttons) and the windows of SEED and
        SCAN, at the bottom their two encoders */
     display.setBounds(566, 196, 478, 112); addAndMakeVisible(display);
     {
-        auto t = std::make_unique<Toggle>(*this, false); t->setBounds(588, 334, 100, 150); addAndMakeVisible(*t); controls.push_back(std::move(t));
-        auto u = std::make_unique<Toggle>(*this, true); u->setBounds(688, 334, 100, 150); addAndMakeVisible(*u); controls.push_back(std::move(u));
-        auto b = std::make_unique<Banks>(*this); b->setBounds(814, 374, 30, 72); addAndMakeVisible(*b); controls.push_back(std::move(b));
+        auto s = std::make_unique<Selector>(*this);
+        int side = (int)s->diameter() + 86;
+        s->setBounds(668 - side / 2, 428 - side / 2, side, side);
+        knobs.push_back(s.get());
+        addAndMakeVisible(*s);
+        controls.push_back(std::move(s));
+        for (int b = 0; b < 3; b++) {
+            auto *bb = button(Button::ACTION, FkProcessor::X_ALGO, juce::String(b + 1).toRawUTF8(), RED, { 800, 370 + b * 44, 54, 36 });
+            bb->small = true;
+            bb->use = b == 0 ? 0.7f : b == 1 ? 0.45f : 0.25f;
+            bb->lit = [this, b] { return bankOf(proc.algo()) == b; };
+            bb->onPress = [this, b](const juce::ModifierKeys &) {
+                int a = proc.algo();
+                if (bankOf(a) != b) { proc.selectAlgo(algoAt(b, posOf(a))); touched(FkProcessor::X_ALGO); }
+            };
+        }
     }
     seedWin.setBounds(912, 360, 112, 44); addAndMakeVisible(seedWin);
     scanWin.setBounds(912, 432, 112, 44); addAndMakeVisible(scanWin);
@@ -1066,8 +1075,7 @@ void Panel::paint(juce::Graphics &g)
     /* the labels of the selector */
     g.setFont(F.heading(10.5f * Fonts::printScale));
     g.setColour(C_DIM);
-    g.drawText("BANK", 799, 350, 60, 16, juce::Justification::centred);
-    g.drawText("SELECT", 588, 490, 200, 16, juce::Justification::centred);
+    g.drawText("BANK", 797, 344, 60, 16, juce::Justification::centred);
     paintLabel(g, "SEED", { 968.0f, 346.0f }, false, 13.0f);
     paintLabel(g, "SCAN", { 968.0f, 418.0f }, false, 13.0f);
     g.setFont(F.heading(9.5f * Fonts::printScale));
@@ -1106,7 +1114,7 @@ void Panel::tick(float dt)
     meters.repaint();
     for (auto &c : controls) {
         auto *b = dynamic_cast<Button *>(c.get());
-        bool toggleish = dynamic_cast<Toggle *>(c.get()) || dynamic_cast<Banks *>(c.get());
+        bool toggleish = dynamic_cast<Selector *>(c.get()) != nullptr;
         bool modded = c->param < FK_NP && std::abs(proc.modNow[c->param].load()) > 0.001f;
         if (c->changed() || toggleish || modded || modWas[(size_t)std::min(c->param, (int)FK_NP)]
             || (b && (b->blink || b->lit || b->kind == Button::RADIO || b->kind == Button::CYCLE))) c->repaint();
@@ -1145,7 +1153,7 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
-        if (auto *k = dynamic_cast<fk_ui::Control *>(&c)) { int i = k->param; if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        if (auto *k = dynamic_cast<fk_ui::Control *>(&c)) { int i = k->param; if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; if (dynamic_cast<fk_ui::Button *>(&c) && k->param == FkProcessor::X_ALGO) f.label = "BANK"; }
         return f;
     });
 }
@@ -1174,16 +1182,16 @@ std::vector<szoom::Section> Panel::zoomSections()
         float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
         v.push_back({{s.x0, 752.0f, s.x1 - s.x0, 306.0f}, {s.x - 2.0f, 768.0f, tw + 16.0f, 16.0f}});
     }
-    {                                            /* the three bays at the top */
+    for (int k = 0; k < 4; k++) {                /* the LFO band: each LFO's bay */
+        float x0 = 22.0f + (float)k * 389.0f, tw = juce::GlyphArrangement::getStringWidth(f, "LFO 1") + 6.0f;
+        v.push_back({{x0, MOD_Y, 389.0f, MOD_H}, {x0 + 18.0f, MOD_Y + 14.0f, tw + 16.0f, 16.0f}});
+    }
+    {                                            /* the three bays at the top (after the others: the manual's pictures count them so) */
         const S top[] = {{"GENERATOR", 44.0f, 22.0f, 545.0f}, {"ALGORITHM", 566.0f, 545.0f, 1065.0f}, {"PROCESSOR", 1086.0f, 1065.0f, 1578.0f}};
         for (auto &s : top) {
             float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
             v.push_back({{s.x0, 156.0f, s.x1 - s.x0, 584.0f}, {s.x - 2.0f, 166.0f, tw + 16.0f, 16.0f}});
         }
-    }
-    for (int k = 0; k < 4; k++) {                /* the LFO band: each LFO's bay */
-        float x0 = 22.0f + (float)k * 389.0f, tw = juce::GlyphArrangement::getStringWidth(f, "LFO 1") + 6.0f;
-        v.push_back({{x0, MOD_Y, 389.0f, MOD_H}, {x0 + 18.0f, MOD_Y + 14.0f, tw + 16.0f, 16.0f}});
     }
     return v;
 }
