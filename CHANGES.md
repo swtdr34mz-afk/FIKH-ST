@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.7.1
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 0.7.0
 - New: the algorithm is picked with a rotary SELECT switch (positions 1-9: drag, scroll or click a number) and three lit BANK buttons, instead of the two toggles and lamps.
 - The display gives the algorithm's second line the full width: long names are no longer cut off.
