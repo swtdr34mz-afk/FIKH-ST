@@ -57,7 +57,8 @@ Fonts &Fonts::get()
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); fk_art::releaseCaches(); fk_3d::releaseCaches(); }
 juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(bold).withHeight(h)).withExtraKerningFactor(0.08f); }
-juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h < 14.0f ? h * printScale : h)).withExtraKerningFactor(0.28f); }
+/* (the small headings taller, their letters a little closer, so they keep their width) */
+juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h < 14.0f ? h * headingScale : h)).withExtraKerningFactor(h < 14.0f && headingScale > 1.2f ? 0.18f : 0.28f); }
 juce::Font Fonts::mono_(float h) const { return juce::Font(juce::FontOptions(mono).withHeight(h)).withExtraKerningFactor(0.06f); }
 
 /* ---------------------------------------------------------------------------------- control --- */
@@ -333,7 +334,12 @@ void Button::paint(juce::Graphics &g)
     auto cap = b.reduced(2.0f);
     const juce::String label = kind == CYCLE ? panel.proc.param(param)->getCurrentValueAsText().toUpperCase() : this->label;
     auto &F = Fonts::get();
-    g.setFont(F.label(small ? 12.5f : 15.0f));
+    {   /* (larger on the desktop panel, but always inside the cap) */
+        float sz = (small ? 12.5f : 15.0f) * juce::jmin(1.25f, Fonts::printScale);
+        const float room = cap.getWidth() - 8.0f, w = juce::GlyphArrangement::getStringWidth(F.label(sz), label);
+        if (w > room && w > 0.0f) sz = juce::jmax(small ? 12.5f : 15.0f, sz * room / w);
+        g.setFont(F.label(sz));
+    }
     if (on) {
         g.setColour(Colour(0xff140403).withAlpha(0.78f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
@@ -891,6 +897,7 @@ void Panel::touched(int param)
 void Panel::paintLabel(juce::Graphics &g, const juce::String &t, juce::Point<float> c, bool boxed, float size)
 {
     auto &F = Fonts::get();
+    if (size < 17.0f) size = juce::jmin(17.0f, size * Fonts::printScale);   /* (the small knobs' names larger) */
     auto f = F.label(size);
     g.setFont(f);
     float w = juce::GlyphArrangement::getStringWidth(f, t) + 20.0f, h = size + 9.0f;
@@ -1105,7 +1112,8 @@ void Panel::tick(float dt)
 /* ----------------------------------------------------------------------------------- editor --- */
 FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
-    Fonts::printScale = 1.15f;           /* (the desktop panel's small print a little larger; the window opens larger too) */
+    Fonts::printScale = 1.3f;            /* (the desktop panel's print larger: readable on a 1080p screen, the window at ~69 %) */
+    Fonts::headingScale = 1.3f;
     /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
     float s = proc.uiScale.load();
     if (s <= 0.0f) {
