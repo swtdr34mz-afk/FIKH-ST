@@ -22,7 +22,7 @@ struct Fonts {
     juce::Font mono_(float h) const;
     /* the print's size: the desktop panel prints its small titles and legends larger than set, readable at the
      * window's usual size; pictures made of the panel alone keep 1 */
-    static inline float printScale = 1.0f;
+    static inline float printScale = 1.0f, headingScale = 1.0f;
 };
 
 struct UiResources {
