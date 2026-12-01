@@ -5,6 +5,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 main the release is made by itself (auto-release.yml), the downloads are built into it, and the website and the
 Discord post follow.
 
+## 0.6.0
+- New panel layout: the knobs are now grouped in three bays of their own - GENERATOR, ALGORITHM and PROCESSOR - with the algorithm display, SELECT switches, SEED and SCAN in the middle.
+- New: three lamps in the PROCESSOR bay show which processor the current algorithm uses (DUNGEON, REFLEKTA, DISPERSOR).
+- Section zoom works on the three new bays. Sound, presets and automation are unchanged.
+
 ## 0.5.2
 - Larger print on the panel: the small knobs' names, the button caps and the small headings are easier to read, also on a 1080p screen.
 
