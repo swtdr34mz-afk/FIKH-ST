@@ -692,6 +692,31 @@ void LfoView::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDet
     panel.touched(prm);
 }
 
+/* ------------------------------------------------------------------------------- proc lamps --- */
+void ProcLamps::paint(juce::Graphics &g)
+{
+    auto &F = Fonts::get();
+    const int cur = FK_ALGOS[panel.proc.algo()].proc;
+    static const char *const N[3] = { "DUNGEON", "REFLEKTA", "DISPERSOR" };
+    for (int i = 0; i < 3; i++) {
+        float cy = 18.0f + (float)i * 36.0f, cx = 14.0f, r = 5.5f;
+        g.setColour(Colour(0xff000000)); g.fillEllipse(cx - r - 1.5f, cy - r - 1.5f, 2 * r + 3, 2 * r + 3);
+        if (i == cur) {
+            g.setColour(Panel::RED.withAlpha(0.22f)); g.fillEllipse(cx - r * 2.6f, cy - r * 2.6f, r * 5.2f, r * 5.2f);
+            juce::ColourGradient lit(Colour(0xffffd2c0), cx - 1.5f, cy - 2, Panel::RED, cx + r, cy + r, true);
+            g.setGradientFill(lit);
+        } else {
+            juce::ColourGradient off(Colour(0xff5a1210), cx - 1.5f, cy - 2, Colour(0xff1c0302), cx + r, cy + r, true);
+            g.setGradientFill(off);
+        }
+        g.fillEllipse(cx - r, cy - r, 2 * r, 2 * r);
+        g.setColour(Colour(0x50ffffff)); g.fillEllipse(cx - 2.4f, cy - 3.6f, 2.8f, 1.9f);
+        g.setFont(F.label(13.0f * Fonts::printScale));
+        g.setColour(i == cur ? Panel::CHROME : C_DIM);
+        fk_art::italicText(g, N[i], { cx + 14.0f, cy - 9.0f, (float)getWidth() - cx - 14.0f, 18.0f }, juce::Justification::left, 0.2f);
+    }
+}
+
 /* ----------------------------------------------------------------------------------- meters --- */
 void Meters::paint(juce::Graphics &g)
 {
@@ -789,30 +814,33 @@ Button *Panel::button(Button::Kind k, int param, const char *label, Colour lamp,
 void Panel::build()
 {
     using K = Knob;
-    /* the generator */
-    knob(P_WARP, "WARP", K::MEDIUM, 165, 250);
-    knob(P_SPAN, "SPAN", K::MEDIUM, 345, 250);
-    knob(P_MORPH, "MORPH", K::LARGE, 255, 440);
-    knob(P_FUSE, "FUSE", K::MEDIUM, 165, 628);
-    knob(P_DRIFT, "DRIFT", K::MEDIUM, 345, 628);
-    /* the processor */
-    knob(P_MIX, "MIX", K::MEDIUM, 1255, 250);
-    knob(P_FEED, "FEED", K::MEDIUM, 1435, 250);
-    knob(P_FORM, "FORM", K::LARGE, 1345, 440);
-    knob(P_TIME, "TIME", K::MEDIUM, 1255, 628);
-    knob(P_CELL, "CELL", K::MEDIUM, 1435, 628);
-    /* the middle */
-    knob(P_SEED, "SEED", K::ENCODER, 640, 512);
-    knob(P_SCAN, "SCAN", K::ENCODER, 960, 512);
-    knob(P_FIELD, "FIELD", K::LARGE, 800, 628);
+    /* FIKH-ST's own layout (not the module's): three bays left to right, as an instrument cluster.
+       GENERATOR: the sound and its filter, two rows, the big knob first */
+    knob(P_MORPH, "MORPH", K::LARGE, 140, 300);
+    knob(P_WARP, "WARP", K::MEDIUM, 310, 300);
+    knob(P_SPAN, "SPAN", K::MEDIUM, 450, 300);
+    knob(P_FIELD, "FIELD", K::LARGE, 140, 560);
+    knob(P_FUSE, "FUSE", K::MEDIUM, 310, 560);
+    knob(P_DRIFT, "DRIFT", K::MEDIUM, 450, 560);
+    /* PROCESSOR: the delay, the big knobs at the far ends */
+    knob(P_MIX, "MIX", K::MEDIUM, 1150, 300);
+    knob(P_FEED, "FEED", K::MEDIUM, 1290, 300);
+    knob(P_TIME, "TIME", K::LARGE, 1460, 300);
+    knob(P_FORM, "FORM", K::LARGE, 1180, 560);
+    knob(P_CELL, "CELL", K::MEDIUM, 1350, 560);
+    procLamps.setBounds(1418, 500, 140, 120); addAndMakeVisible(procLamps);
+    /* ALGORITHM: the display on top, under it the selector (two toggles, the bank lamps) and the windows of SEED and
+       SCAN, at the bottom their two encoders */
+    display.setBounds(566, 196, 478, 112); addAndMakeVisible(display);
     {
-        auto t = std::make_unique<Toggle>(*this, false); t->setBounds(680, 140, 100, 150); addAndMakeVisible(*t); controls.push_back(std::move(t));
-        auto u = std::make_unique<Toggle>(*this, true); u->setBounds(820, 140, 100, 150); addAndMakeVisible(*u); controls.push_back(std::move(u));
-        auto b = std::make_unique<Banks>(*this); b->setBounds(785, 180, 30, 72); addAndMakeVisible(*b); controls.push_back(std::move(b));
+        auto t = std::make_unique<Toggle>(*this, false); t->setBounds(588, 334, 100, 150); addAndMakeVisible(*t); controls.push_back(std::move(t));
+        auto u = std::make_unique<Toggle>(*this, true); u->setBounds(688, 334, 100, 150); addAndMakeVisible(*u); controls.push_back(std::move(u));
+        auto b = std::make_unique<Banks>(*this); b->setBounds(814, 374, 30, 72); addAndMakeVisible(*b); controls.push_back(std::move(b));
     }
-    seedWin.setBounds(574, 186, 112, 46); addAndMakeVisible(seedWin);
-    scanWin.setBounds(914, 186, 112, 46); addAndMakeVisible(scanWin);
-    display.setBounds(536, 290, 528, 112); addAndMakeVisible(display);
+    seedWin.setBounds(912, 360, 112, 44); addAndMakeVisible(seedWin);
+    scanWin.setBounds(912, 432, 112, 44); addAndMakeVisible(scanWin);
+    knob(P_SEED, "SEED", K::ENCODER, 700, 600);
+    knob(P_SCAN, "SCAN", K::ENCODER, 910, 600);
     scanner.setBounds(540, 40, 520, 64); addAndMakeVisible(scanner);
     /* the console: the VCA and motion */
     int x0 = 95;
@@ -1026,44 +1054,25 @@ void Panel::paint(juce::Graphics &g)
     g.drawText("22 ALGORITHMS  /  3 BANKS", 1318, 98, 230, 14, juce::Justification::right);
     fk_art::chrome(g, { 22.0f, 146.0f, 1556.0f, 4.0f }, 1.5f);
 
-    /* the pinstripes: as the module's lines, from the knobs to the middle */
-    {
-        g.setColour(Colour(0x2cffffff));
-        auto line = [&](std::initializer_list<juce::Point<float>> pts, bool dashed) {
-            juce::Path p;
-            bool first = true;
-            for (auto q : pts) { if (first) p.startNewSubPath(q); else p.lineTo(q); first = false; }
-            if (dashed) {
-                juce::Path d;
-                const float dl[] = { 5.0f, 4.0f };
-                juce::PathStrokeType(1.0f).createDashedStroke(d, p, dl, 2);
-                g.fillPath(d);
-            } else {
-                g.strokePath(p, juce::PathStrokeType(1.0f));
-            }
-        };
-        line({ { 60, 168 }, { 470, 168 }, { 470, 730 } }, false);
-        line({ { 1540, 168 }, { 1130, 168 }, { 1130, 730 } }, false);
-        line({ { 60, 340 }, { 60, 720 } }, false);
-        line({ { 1540, 340 }, { 1540, 720 } }, false);
-        line({ { 330, 530 }, { 430, 530 }, { 430, 700 }, { 740, 700 } }, true);
-        line({ { 1270, 530 }, { 1170, 530 }, { 1170, 700 }, { 860, 700 } }, true);
-        line({ { 640, 420 }, { 640, 440 } }, false);
-        line({ { 960, 420 }, { 960, 440 } }, false);
-        g.setColour(RED.withAlpha(0.7f));
-        for (auto q : { juce::Point<float>(470, 168), { 1130, 168 }, { 430, 530 }, { 1170, 530 } })
-            g.fillEllipse(q.x - 2.5f, q.y - 2.5f, 5, 5);
+    /* the three bays: their names, engraved dividers between them */
+    title("GENERATOR", 44.0f, 166.0f, 480.0f);
+    title("ALGORITHM", 566.0f, 166.0f, 478.0f);
+    title("PROCESSOR", 1086.0f, 166.0f, 470.0f);
+    for (float x : { 545.0f, 1065.0f }) {
+        g.setColour(Colour(0xff000000)); g.fillRect(x - 1.0f, 186.0f, 2.0f, 540.0f);
+        g.setColour(Colour(0x26ffffff)); g.fillRect(x + 1.0f, 186.0f, 1.0f, 540.0f);
+        g.setColour(RED.withAlpha(0.7f)); g.fillEllipse(x - 2.5f, 181.0f, 5.0f, 5.0f);
     }
-    /* the labels in the middle */
-    g.setFont(F.heading(10.5f));
+    /* the labels of the selector */
+    g.setFont(F.heading(10.5f * Fonts::printScale));
     g.setColour(C_DIM);
-    g.drawText("BANK", 770, 160, 60, 14, juce::Justification::centred);
-    g.drawText("ALGORITHM", 690, 268, 220, 14, juce::Justification::centred);
-    paintLabel(g, "SEED", { 630.0f, 172.0f }, false, 13.0f);
-    paintLabel(g, "SCAN", { 970.0f, 172.0f }, false, 13.0f);
-    g.setFont(F.heading(9.5f));
+    g.drawText("BANK", 799, 350, 60, 16, juce::Justification::centred);
+    g.drawText("SELECT", 588, 490, 200, 16, juce::Justification::centred);
+    paintLabel(g, "SEED", { 968.0f, 346.0f }, false, 13.0f);
+    paintLabel(g, "SCAN", { 968.0f, 418.0f }, false, 13.0f);
+    g.setFont(F.heading(9.5f * Fonts::printScale));
     g.setColour(Colour(0xff6a6f75));
-    g.drawText("CLICK OR SCROLL: ALGORITHM", 536, 408, 528, 12, juce::Justification::centred);
+    g.drawText("CLICK OR SCROLL: ALGORITHM", 566, 312, 478, 14, juce::Justification::centred);
     /* the life on the surface: on the lacquer and the console, under the knobs and the hardware (never over them) */
     g.setOpacity(1.0f);
     g.drawImage(grime.img, getLocalBounds().toFloat());
@@ -1106,6 +1115,7 @@ void Panel::tick(float dt)
     for (auto &v : lfoViews) v->repaint();
     seedWin.repaint();
     scanWin.repaint();
+    procLamps.repaint();
     display.repaint();
 }
 
@@ -1163,6 +1173,13 @@ std::vector<szoom::Section> Panel::zoomSections()
     for (auto &s : secs) {
         float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
         v.push_back({{s.x0, 752.0f, s.x1 - s.x0, 306.0f}, {s.x - 2.0f, 768.0f, tw + 16.0f, 16.0f}});
+    }
+    {                                            /* the three bays at the top */
+        const S top[] = {{"GENERATOR", 44.0f, 22.0f, 545.0f}, {"ALGORITHM", 566.0f, 545.0f, 1065.0f}, {"PROCESSOR", 1086.0f, 1065.0f, 1578.0f}};
+        for (auto &s : top) {
+            float tw = juce::GlyphArrangement::getStringWidth(f, s.t) + 6.0f;
+            v.push_back({{s.x0, 156.0f, s.x1 - s.x0, 584.0f}, {s.x - 2.0f, 166.0f, tw + 16.0f, 16.0f}});
+        }
     }
     for (int k = 0; k < 4; k++) {                /* the LFO band: each LFO's bay */
         float x0 = 22.0f + (float)k * 389.0f, tw = juce::GlyphArrangement::getStringWidth(f, "LFO 1") + 6.0f;

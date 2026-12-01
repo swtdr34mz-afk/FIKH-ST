@@ -174,6 +174,16 @@ private:
     juce::Image grid;
 };
 
+/* which processor the algorithm drives: three lamps, DUNGEON, REFLEKTA, DISPERSOR (shows, takes no clicks) */
+class ProcLamps : public juce::Component
+{
+public:
+    explicit ProcLamps(Panel &p) : panel(p) { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+};
+
 /* the VOL meters: left and right, red lamps; the last lamp is the clip */
 class Meters : public juce::Component
 {
@@ -226,6 +236,7 @@ private:
     Scanner scanner{ *this };
     Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
     Meters meters{ *this };
+    ProcLamps procLamps{ *this };
     std::vector<std::unique_ptr<LfoView>> lfoViews;
     std::array<bool, FK_NP + 1> modWas{};
     Grime grime;
