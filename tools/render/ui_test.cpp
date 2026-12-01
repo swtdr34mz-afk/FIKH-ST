@@ -48,23 +48,26 @@ int main()
         ed.setSize(W * 9 / 10, H * 9 / 10);
     }
     {
-        /* the toggles: a click flips them and can always flip them back (on the lever: back toward the middle) */
+        /* the selector: it steps through the bank's positions both ways, and a click on a number goes there */
         FkProcessor proc;
         FkEditor ed(proc);
-        fk_ui::Toggle *left = nullptr, *right = nullptr;
+        fk_ui::Selector *sel = nullptr;
         for (auto *c : ed.getPanel().getChildren())
-            if (auto *t = dynamic_cast<fk_ui::Toggle *>(c)) (t->right ? right : left) = t;
-        check(left != nullptr && right != nullptr, "the two toggles are on the panel");
-        if (left && right) {
+            if (auto *t = dynamic_cast<fk_ui::Selector *>(c)) sel = t;
+        check(sel != nullptr, "the selector is on the panel");
+        if (sel) {
             proc.selectAlgo(0);
-            left->clickAt(0.2f);  bool a = proc.algo() == 3;     /* up, a click on the lever: to the middle */
-            left->clickAt(0.8f);  bool b = proc.algo() == 6;     /* below: down */
-            left->clickAt(0.8f);  bool c = proc.algo() == 3;     /* on the lever (down): back to the middle */
-            left->clickAt(0.2f);  bool d = proc.algo() == 0;     /* above: up again */
-            right->clickAt(0.8f); bool e = proc.algo() == 1;
-            right->clickAt(0.5f); bool f = proc.algo() == 1;     /* the nut: the middle (it is) */
-            right->clickAt(0.2f); bool g2 = proc.algo() == 0;
-            check(a && b && c && d && e && f && g2, "the toggles flip both ways (1 -> 4 -> 7 -> 4 -> 1 -> 2 -> 1)");
+            sel->step(1);  bool a = proc.algo() == 1;
+            sel->step(7);  bool b = proc.algo() == 8;
+            sel->step(1);  bool c = proc.algo() == 8;           /* (at the end it stays) */
+            sel->step(-8); bool d = proc.algo() == 0;
+            float an = fk_ui::Selector::angleOf(4), rr = sel->diameter() * 0.5f + 22.0f;
+            sel->clickAt({ sel->getWidth() * 0.5f + std::sin(an) * rr, sel->getHeight() * 0.5f - std::cos(an) * rr });
+            bool e = proc.algo() == 4;
+            proc.selectAlgo(18);
+            sel->step(1);  bool f = proc.algo() == 19;          /* BANK 3: only its four */
+            sel->step(-5); bool g2 = proc.algo() == 18;
+            check(a && b && c && d && e && f && g2, "the selector steps both ways, stops at the ends, a click on 5 goes to 5, BANK 3 its four");
         }
     }
     {

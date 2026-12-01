@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (FIKH-ST) */
 /* FIKH-ST's panel: an 80s night-drive dashboard. Deep black lacquer with chrome trim, a red scanner sweeping across
- * the top while it sounds, knobs ringed with red lamps, a dot-matrix display, bat toggles for the algorithm as on the
- * module, backlit buttons in the matte console below. The layout follows the VHIKK X: the generator on the left
- * (WARP, SPAN, MORPH, FUSE), the processor on the right (MIX, FEED, FORM, TIME, CELL), SEED and SCAN and FIELD in the
- * middle; below them the console with what the FM-1 hides in its pages: the VCA and motion, HOLD, FREEZE, DICE, INIT,
+ * the top while it sounds, knobs ringed with red lamps, a dot-matrix display, a detented rotary selector and bank buttons for the
+ * algorithm, backlit buttons in the matte console below. Its own layout, three bays as an instrument cluster: the
+ * GENERATOR on the left (MORPH, WARP, SPAN, FIELD, FUSE, DRIFT), the ALGORITHM in the middle (the display, the selector
+ * and the bank buttons, SEED and SCAN), the PROCESSOR on the right (MIX, FEED, TIME, FORM, CELL and its lamps); below
+ * them the console with what the FM-1 hides in its pages: the VCA and motion, HOLD, FREEZE, DICE, INIT,
  * eight snapshots, the VOL meters, and the reverb. Drawn at 1600 x 1080 and scaled to the window. */
 #pragma once
 #include "TipsText.h"
@@ -73,32 +74,25 @@ private:
     float startV = 0;
 };
 
-/* a bat toggle (up, centre, down): the two of them pick the algorithm in its bank, as on the module */
-class Toggle : public Control
+/* the algorithm selector: a big detented rotary switch, nine positions engraved around it (BANK 3 uses four of them);
+   drag, scroll, or click a number. The three BANK buttons beside it pick the bank */
+class Selector : public Knob
 {
 public:
-    Toggle(Panel &p, bool right);
+    explicit Selector(Panel &p);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override {}
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    bool right;
-    int position() const;
-    void setPosition(int pos);
-    void clickAt(float t);                   /* a click at t (0 top .. 1 bottom of the switch) */
+    int position() const;                    /* 0..8 */
+    void step(int by);                       /* to the next position the bank has */
+    void clickAt(juce::Point<float> p);      /* a click: on a number, to it; elsewhere nothing */
+    static float angleOf(int pos);
 private:
-    int dragFrom = 1;
+    int dragFrom = 0, dragSteps = 0;
     bool dragged = false;
-};
-
-/* the three bank lamps between the toggles */
-class Banks : public Control
-{
-public:
-    explicit Banks(Panel &p);
-    void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
 };
 
 /* a backlit button: a switch (a parameter), one value of a choice (radio), or an action */
