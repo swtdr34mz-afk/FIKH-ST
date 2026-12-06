@@ -7,6 +7,7 @@
  *   - at 48 kHz it sounds like at 44.1 kHz (the level about the same)
  *   - the demo sounds as WAVs (tests/out)
  *   c++ -std=c++17 -O2 -ffp-contract=off -Idsp tests/engine_test.cpp src/Engine.cpp dsp/fikh_core.c -o engine_test */
+#include <algorithm>
 #include "../src/Engine.h"
 #include <cmath>
 #include <cstdio>
@@ -210,5 +211,77 @@ int main()
         check(std::fabs(r48 / r44 - 1.0) < 0.25 && std::fabs(r96 / r44 - 1.0) < 0.25, t);
     }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    /* crackle and NaN check (as pluginval does): every parameter at random, all algorithms, automation; a NaN fails */
+    std::printf("fuzz and clicks\n");
+    {
+        uint32_t seed = 0x1234567u;
+        auto rnd01 = [&seed]() { seed = seed * 1664525u + 1013904223u; return (float)(seed >> 8) / 16777216.0f; };
+        int nanAt = -1;
+        float L[64], R[64], p[FK_NP];
+        for (int it = 0; it < 60; it++) {
+            FikhEngine e;
+            int a = it % FK_NALGO;
+            defaults(a, p);
+            if (it >= FK_NALGO)
+                for (int i = 0; i < FK_NP; i++) p[i] = rnd01();
+            e.setSampleRate(48000.0);
+            e.params(p);
+            e.algo(a);
+            e.hold(true);
+            e.noteOn(43, 100);
+            for (int b = 0; b < 48000 / 64; b++) {
+                if (b > 100 && (b % 4) == 0) { p[(int)(rnd01() * FK_NP) % FK_NP] = rnd01(); e.params(p); }
+                e.render(L, R, 64);
+                for (int i = 0; i < 64; i++)
+                    if ((!std::isfinite(L[i]) || !std::isfinite(R[i])) && nanAt < 0) nanAt = it;
+            }
+        }
+        check(nanAt < 0, "fuzz: no NaN or infinity with every parameter at random");
+    }
+    /* clicks: a knob jumped while a note sounds (MORPH, the FX MIX in and out, the VERB in and out). Measured as the
+       hiss of the change (the 2nd difference's energy in 1.3 ms windows) in its first 15 ms against the sound's usual
+       (the brighter of before and after, or a quarter of its loudest burst before) - a click stands out */
+    {
+        struct Ev { const char *what; int p; float from, to; };
+        const Ev evs[] = {{"MORPH", P_MORPH, 0.0f, 1.0f}, {"FX MIX IN", P_MIX, 0.0f, 0.8f}, {"FX MIX OUT", P_MIX, 0.8f, 0.0f},
+                          {"VERB IN", P_VMIX, 0.0f, 0.8f}, {"VERB OUT", P_VMIX, 0.8f, 0.0f}, {"WARP", P_WARP, 0.0f, 1.0f}};
+        float worst = 0.0f;
+        const char *worstWhat = "";
+        for (const auto &ev : evs) {
+            FikhEngine e;
+            float p[FK_NP];
+            defaults(0, p);
+            p[ev.p] = ev.from;
+            e.setSampleRate(48000.0);
+            e.params(p);
+            e.algo(0);
+            e.hold(true);
+            e.noteOn(43, 100);
+            std::vector<float> L(48000), R(48000);
+            const int W = 64;
+            auto hf = [&](int w) { double s = 0; for (int i = w * W + 2; i < (w + 1) * W; i++) { float a = L[i] - 2 * L[i - 1] + L[i - 2], b = R[i] - 2 * R[i - 1] + R[i - 2]; s += a * a + b * b; } return s; };
+            for (int k = 0; k < 24000; k += 128) e.render(L.data(), R.data(), 128);
+            e.render(L.data(), R.data(), 1777);
+            std::vector<double> before;
+            for (int w = 0; w < 1777 / W; w++) before.push_back(hf(w));
+            double bmax = *std::max_element(before.begin(), before.end());
+            std::nth_element(before.begin(), before.begin() + before.size() / 2, before.end());
+            p[ev.p] = ev.to;
+            e.params(p);
+            e.render(L.data(), R.data(), 4800);
+            double burst = 0;
+            for (int w = 0; w < 720 / W + 1; w++) burst = std::max(burst, hf(w));
+            std::vector<double> later;
+            for (int w = 1440 / W; w < 3840 / W; w++) later.push_back(hf(w));
+            std::nth_element(later.begin(), later.begin() + later.size() / 2, later.end());
+            double usual = std::max({later[later.size() / 2], before[before.size() / 2], bmax / 4}) + 1e-9;
+            float ratio = (float)(burst / usual);
+            std::printf("  click %-12s %.1f x\n", ev.what, ratio);
+            if (ratio > worst) { worst = ratio; worstWhat = ev.what; }
+        }
+        char t[160];
+        std::snprintf(t, sizeof t, "no click: worst %s %.1f x the sound's usual hiss", worstWhat, worst);
+        check(worst < 20.0f, t);
+    }
     return fails ? 1 : 0;
 }
