@@ -8,6 +8,9 @@ Discord post follow.
 
 ## Unreleased
 
+<!-- no-announce -->
+- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.
+
 ## 0.7.5
 - Tests: a click test (MORPH, WARP, the FX mix and the reverb in and out while a note sounds) and a NaN test with every parameter at random run on every build. <!-- no-announce -->
 
