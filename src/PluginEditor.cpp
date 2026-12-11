@@ -1148,6 +1148,7 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(Panel::W * 2 / 5, Panel::H * 2 / 5, Panel::W * 3 / 2, Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(Panel::W * s), (int)std::lround(Panel::H * s));
+    help.withManual(kManual, juce::String::fromUTF8("FIKH-ST"));
     addAndMakeVisible(help);
     help.place(0.772f, 0.04f, 0.014f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */

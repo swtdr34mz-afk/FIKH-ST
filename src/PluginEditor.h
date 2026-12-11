@@ -9,6 +9,7 @@
  * eight snapshots, the VOL meters, and the reverb. Drawn at 1600 x 1080 and scaled to the window. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
