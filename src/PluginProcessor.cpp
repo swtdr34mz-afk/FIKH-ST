@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String FkProcessor::paramId(int i)
@@ -177,7 +178,7 @@ FkProcessor::~FkProcessor() { cancelPendingUpdate(); }
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("FIKH-ST").getChildFile("settings.xml");
+    return swtd::folder::of("FIKH-ST").getChildFile("settings.xml");
 }
 float FkProcessor::lastScale()
 {
