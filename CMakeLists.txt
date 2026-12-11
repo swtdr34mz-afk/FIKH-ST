@@ -69,7 +69,10 @@ juce_add_plugin(FikhSt
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     LV2URI "https://github.com/swtdr34mz-afk/FIKH-ST"
-    MICROPHONE_PERMISSION_ENABLED FALSE)
+    MICROPHONE_PERMISSION_ENABLED FALSE
+    # the standalone's Audio/MIDI settings have a "Bluetooth MIDI" button; without this text macOS kills the app
+    BLUETOOTH_PERMISSION_ENABLED TRUE
+    BLUETOOTH_PERMISSION_TEXT "FIKH-ST uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 juce_add_binary_data(FkStData SOURCES
     fonts/FiraSans-SemiBold.ttf
