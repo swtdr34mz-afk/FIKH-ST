@@ -320,12 +320,8 @@ void Button::paint(juce::Graphics &g)
     if (blink && blink()) on = (panel.frame / 8) % 2 == 0;
     const float subH = sub.isEmpty() ? 0.0f : 14.0f;
     auto b = getLocalBounds().toFloat().reduced(PAD + 4.0f).withTrimmedBottom(subH);
-    auto img = fk_3d::button(b.getWidth(), b.getHeight(), lamp, on, 2.0f);
     g.setOpacity(1.0f);
-    g.drawImage(img, b.expanded(12.0f));
-    if (on) {                                                            /* the bloom */
-        g.setColour(lamp.withAlpha(0.10f)); g.fillRoundedRectangle(b.expanded(9.0f), 10.0f);
-    }
+    fk_art::keyCap(g, b, lamp, on, label.hashCode() + param * 17);
     /* the label, printed on the cap */
     auto cap = b.reduced(2.0f);
     const juce::String label = kind == CYCLE ? panel.proc.param(param)->getCurrentValueAsText().toUpperCase() : this->label;
@@ -340,14 +336,14 @@ void Button::paint(juce::Graphics &g)
         g.setColour(Colour(0xff140403).withAlpha(0.78f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
     } else {
-        g.setColour(Colour(0xffe9e4dc).withAlpha(0.55f));
+        g.setColour(Colour(0xffe9e4dc).withAlpha(0.72f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
     }
     if (use > 0.05f) {
         /* where the thumb lands: the print rubbed thin in places, the cap polished (a little off the middle) */
         juce::uint32 sd = (juce::uint32)label.hashCode() * 2654435761u + 7u;
         auto rnd = [&sd]() { sd ^= sd << 13; sd ^= sd >> 17; sd ^= sd << 5; return (float)(sd >> 8) / 16777216.0f; };
-        Colour capCol = on ? lamp.brighter(0.25f) : lamp.withMultipliedBrightness(0.13f);
+        Colour capCol = on ? juce::Colours::white.interpolatedWith(lamp, 0.4f) : Colour(0xff3c3e42);
         float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), label);
         for (int i = 0, n = (int)(use * 26.0f); i < n; i++) {
             float x = cap.getCentreX() + (rnd() - 0.5f) * tw * 0.8f + 2.0f, y = cap.getCentreY() + (rnd() - 0.5f) * 8.0f;

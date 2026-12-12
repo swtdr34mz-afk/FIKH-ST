@@ -465,3 +465,79 @@ void glowText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r
 }
 
 } // namespace fk_art
+
+namespace fk_art {
+/* a key (facelift 12.12.2026, after the SCH1T keys): a square-cut rubber cap sitting in its hole, a hair off true;
+   lit, it glows from inside - near white in the middle, the lamp's colour toward the edges - and its light runs out
+   on the panel inside the key's own component; unlit, dark soft-touch rubber, each cap a shade of its own, the
+   middle rubbed smooth, a little dirt at the lower edge, now and then a scratch */
+void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, bool on, int seed)
+{
+    using namespace juce;
+    Random rnd(seed * 31337 + 3);
+    auto r = r0.translated((rnd.nextFloat() - 0.5f) * 1.2f, (rnd.nextFloat() - 0.5f) * 1.0f);
+    const float rad = jmin(2.2f, r.getHeight() * 0.1f);
+    if (on) {
+        auto c = r.getCentre();
+        ColourGradient halo(lamp.withAlpha(0.38f), c.x, c.y, lamp.withAlpha(0.0f), c.x + r.getWidth() * 0.5f + 4.0f, c.y, true);
+        halo.addColour(0.6, lamp.withAlpha(0.14f));
+        g.setGradientFill(halo);
+        g.fillEllipse(r0.expanded(3.0f, 4.0f));
+    }
+    auto hole = r.expanded(1.6f);
+    g.setColour(Colours::white.withAlpha(0.06f)); g.fillRoundedRectangle(hole.translated(0.0f, 1.0f), rad + 1.5f);
+    g.setColour(on ? lamp.withMultipliedBrightness(0.18f) : Colour(0xff040405)); g.fillRoundedRectangle(hole, rad + 1.5f);
+    auto face = r.withTrimmedBottom(3.4f).reduced(1.0f, 0.6f);
+    g.setGradientFill(ColourGradient(on ? lamp.withMultipliedBrightness(0.6f) : Colour(0xff3a3c40), r.getX(), r.getY(),
+                                     on ? lamp.withMultipliedBrightness(0.22f) : Colour(0xff17181a), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, rad);
+    if (on) {
+        ColourGradient cg(Colour(0xfffff8f0).interpolatedWith(lamp, 0.12f), face.getCentreX(), face.getCentreY() - face.getHeight() * 0.06f,
+                          lamp.withMultipliedBrightness(0.55f), face.getRight() + face.getWidth() * 0.06f, face.getBottom(), true);
+        cg.addColour(0.22, Colours::white.interpolatedWith(lamp, 0.55f));
+        cg.addColour(0.55, lamp);
+        cg.addColour(0.85, lamp.withMultipliedBrightness(0.75f));
+        g.setGradientFill(cg);
+    } else {
+        float sh = 0.92f + 0.14f * rnd.nextFloat();
+        ColourGradient cg(Colour(0xff4a4c51).withMultipliedBrightness(sh), face.getX(), face.getY(),
+                          Colour(0xff26272a).withMultipliedBrightness(sh), face.getX(), face.getBottom(), false);
+        cg.addColour(0.2, Colour(0xff404247).withMultipliedBrightness(sh));
+        g.setGradientFill(cg);
+    }
+    g.fillRoundedRectangle(face, rad);
+    {
+        Graphics::ScopedSaveState ss(g);
+        Path clip; clip.addRoundedRectangle(face.reduced(0.8f), rad * 0.85f);
+        g.reduceClipRegion(clip);
+        int n = (int)(face.getWidth() * face.getHeight() * 0.22f);
+        for (int i = 0; i < n; i++) {
+            float x = face.getX() + rnd.nextFloat() * face.getWidth(), y = face.getY() + rnd.nextFloat() * face.getHeight();
+            g.setColour(rnd.nextBool() ? Colours::white.withAlpha(on ? 0.07f : 0.05f) : Colours::black.withAlpha(on ? 0.05f : 0.10f));
+            g.fillRect(x, y, 0.7f, 0.7f);
+        }
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(on ? 0.05f : 0.06f), face.getCentreX(), face.getCentreY(),
+                                         Colours::transparentWhite, face.getCentreX() + face.getWidth() * 0.32f, face.getCentreY(), true));
+        g.fillEllipse(face.reduced(face.getWidth() * 0.18f, face.getHeight() * 0.22f));
+        g.setGradientFill(ColourGradient(Colours::transparentBlack, 0.0f, face.getBottom() - face.getHeight() * 0.3f,
+                                         Colour(0xff1a1408).withAlpha(on ? 0.10f : 0.25f), 0.0f, face.getBottom(), false));
+        g.fillRect(face);
+        if (rnd.nextFloat() < 0.3f) {
+            float x = face.getX() + face.getWidth() * (0.2f + 0.6f * rnd.nextFloat()), y = face.getY() + face.getHeight() * (0.3f + 0.4f * rnd.nextFloat());
+            g.setColour(Colours::white.withAlpha(0.12f));
+            g.drawLine(x, y, x + 3.0f + 5.0f * rnd.nextFloat(), y + (rnd.nextFloat() - 0.5f) * 2.0f, 0.5f);
+        }
+    }
+    g.setColour(Colours::white.withAlpha(on ? 0.30f : 0.10f));
+    g.fillRect(face.getX() + 1.0f, face.getY() + 1.0f, face.getWidth() - 2.0f, 1.4f);
+    g.setColour(Colours::black.withAlpha(on ? 0.18f : 0.28f));
+    g.fillRect(face.getRight() - 2.2f, face.getY() + 1.0f, 1.4f, face.getHeight() - 2.0f);
+    g.setColour(Colours::white.withAlpha(on ? 0.5f : 0.18f));
+    g.drawLine(face.getX() + rad, face.getY() + 0.7f, face.getRight() - rad, face.getY() + 0.7f, 1.0f);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(on ? 0.16f : 0.07f), face.getX(), face.getY(),
+                                     Colours::transparentWhite, face.getX(), face.getY() + face.getHeight() * 0.42f, false));
+    g.fillRoundedRectangle(face.reduced(1.2f).withHeight(face.getHeight() * 0.42f), rad * 0.8f);
+    g.setColour(Colours::black.withAlpha(0.6f));
+    g.drawRoundedRectangle(r, rad, 0.8f);
+}
+}
