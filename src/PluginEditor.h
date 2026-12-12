@@ -231,7 +231,6 @@ private:
     std::vector<Knob *> knobs;
     Display display{ *this };
     Scanner scanner{ *this };
-    Scanner kitt{ *this };
     Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
     Meters meters{ *this };
     ProcLamps procLamps{ *this };

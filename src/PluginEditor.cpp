@@ -360,8 +360,8 @@ void Button::paint(juce::Graphics &g)
         g.setGradientFill(pol); g.fillEllipse(px - pr, py - pr * 0.75f, 2 * pr, 1.5f * pr);
     }
     if (subH > 0) {
-        g.setFont(F.heading(9.5f));
-        g.setColour(C_DIM);
+        g.setFont(F.heading(11.0f));
+        g.setColour(Panel::LABEL.withAlpha(0.8f));
         g.drawText(sub, juce::Rectangle<float>(b.getX() - 10.0f, b.getBottom() + 7.0f, b.getWidth() + 20.0f, 12.0f), juce::Justification::centred, false);
     }
 }
@@ -863,13 +863,11 @@ void Panel::build()
     knob(P_SEED, "SEED", K::ENCODER, 700, 600);
     knob(P_SCAN, "SCAN", K::ENCODER, 910, 600);
     scanner.setBounds(540, 40, 520, 64); addAndMakeVisible(scanner);
-    kitt.kitt = true; kitt.n = 8;
-    kitt.setBounds(62, 962, 452, 52); addAndMakeVisible(kitt);   /* the console scanner under the VCA knobs: always sweeping, as on the car */
     /* the console: the VCA and motion */
-    int x0 = 95;
+    int x0 = 78;                    /* the five in the middle of their bay, up and down too */
     for (auto [prm, name] : std::vector<std::pair<int, const char *>>{ { P_ATK, "ATTACK" }, { P_REL, "RELEASE" }, { P_GLIDE, "GLIDE" }, { P_WIDTH, "WIDTH" }, { P_LEVEL, "LEVEL" } }) {
-        knob(prm, name, K::SMALL, x0, 872);
-        x0 += 100;
+        knob(prm, name, K::SMALL, x0, 900);
+        x0 += 105;
     }
     /* perform */
     auto *hold = button(Button::SWITCH, FkProcessor::X_HOLD, "HOLD", AMBER, { 586, 800, 104, 58 });
@@ -948,7 +946,7 @@ void Panel::touched(int param)
 void Panel::paintLabel(juce::Graphics &g, const juce::String &t, juce::Point<float> c, bool boxed, float size)
 {
     auto &F = Fonts::get();
-    if (size < 17.0f) size = juce::jmin(17.0f, size * Fonts::printScale);   /* (the small knobs' names larger) */
+    if (size < 17.0f) size = juce::jmin(17.0f, size * juce::jmax(1.32f, Fonts::printScale));   /* (the small names larger: readable at 100 %) */
     auto f = F.label(size);
     g.setFont(f);
     float w = juce::GlyphArrangement::getStringWidth(f, t) + 20.0f, h = size + 9.0f;
@@ -1114,8 +1112,6 @@ void Panel::tick(float dt)
     bool sounding = proc.note.load() >= 0 || lv > 0.004f;
     scanner.advance(dt, lv, sounding);
     scanner.repaint();
-    kitt.advance(dt, lv, sounding);
-    kitt.repaint();
     float ml = proc.meterL.load(), mr = proc.meterR.load();
     meters.l = std::max(ml, meters.l * std::exp(-dt * 6.0f));
     meters.r = std::max(mr, meters.r * std::exp(-dt * 6.0f));
