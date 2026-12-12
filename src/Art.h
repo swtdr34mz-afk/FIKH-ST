@@ -25,7 +25,9 @@ void chrome(juce::Graphics &g, juce::Rectangle<float> r, float radius, bool vert
 void chromeFrame(juce::Graphics &g, juce::Rectangle<float> r, float radius, float width);         /* a polished frame */
 void screw(juce::Graphics &g, juce::Point<float> c, float r, float angle);
 void redGlass(juce::Graphics &g, juce::Rectangle<float> r, float radius);       /* a smoked red window, unlit */
-void glassShine(juce::Graphics &g, juce::Rectangle<float> r, float radius);     /* the reflection over it */
+juce::Image dent(float w, float h);                                    /* a knock in the console */
+void keyCap(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour lamp, bool on, int seed, bool square = false);   /* a key, lit from inside */
+void glassShine(juce::Graphics &g, juce::Rectangle<float> r, float radius, juce::Point<float> at);   /* at: where the component sits on the panel */     /* the reflection over it */
 void italicText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, juce::Justification j, float shear = 0.2f);
 void glowText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, juce::Colour c,
               juce::Justification j, float glow, float shear = 0.0f);

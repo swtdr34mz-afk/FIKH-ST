@@ -112,6 +112,7 @@ public:
     juce::Colour lamp;
     int radioValue;
     bool small = false;
+    bool square = false;      /* a square key (the snapshot pad) instead of a round 80s lens */
     float use = 0.0f;                        /* how much it gets pressed: its cap polished, its print rubbed */
     static constexpr float PAD = 10.0f;      /* (room around it for the bezel's shadow and the light it leaks) */
 };
@@ -138,6 +139,8 @@ public:
     void advance(float dt, float level, bool sounding);
     static constexpr int N = 12;
     float lamp[N] = {};
+    int n = N;                 /* lamps in use */
+    bool kitt = false;         /* the car scanner: sweeps at its own pace, whatever plays */
 private:
     Panel &panel;
     float pos = 0.0f, dir = 1.0f;
