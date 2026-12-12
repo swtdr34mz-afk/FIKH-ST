@@ -336,14 +336,14 @@ void Button::paint(juce::Graphics &g)
         g.setColour(Colour(0xff140403).withAlpha(0.78f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
     } else {
-        g.setColour(Colour(0xffe9e4dc).withAlpha(0.72f));
+        g.setColour(Colour(0xffe6ddd2).withAlpha(0.62f));
         fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
     }
     if (use > 0.05f) {
         /* where the thumb lands: the print rubbed thin in places, the cap polished (a little off the middle) */
         juce::uint32 sd = (juce::uint32)label.hashCode() * 2654435761u + 7u;
         auto rnd = [&sd]() { sd ^= sd << 13; sd ^= sd >> 17; sd ^= sd << 5; return (float)(sd >> 8) / 16777216.0f; };
-        Colour capCol = on ? juce::Colours::white.interpolatedWith(lamp, 0.4f) : Colour(0xff3c3e42);
+        Colour capCol = on ? juce::Colours::white.interpolatedWith(lamp, 0.45f) : lamp.withMultipliedBrightness(0.24f);
         float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), label);
         for (int i = 0, n = (int)(use * 26.0f); i < n; i++) {
             float x = cap.getCentreX() + (rnd() - 0.5f) * tw * 0.8f + 2.0f, y = cap.getCentreY() + (rnd() - 0.5f) * 8.0f;
