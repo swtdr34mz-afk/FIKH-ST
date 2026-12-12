@@ -336,14 +336,14 @@ void Button::paint(juce::Graphics &g)
         g.setColour(Colour(0xff140403).withAlpha(0.78f));
         fk_art::italicText(g, label, (sub.isEmpty() ? cap : cap.withTrimmedBottom(cap.getHeight() * 0.36f)).translated(0, 0.6f), juce::Justification::centred, 0.18f);
     } else {
-        g.setColour(Colour(0xffeee4d8).withAlpha(0.7f));
+        g.setColour(Colour(0xff0c0303).withAlpha(0.72f));   /* (printed black on the lens, lit or not) */
         fk_art::italicText(g, label, (sub.isEmpty() ? cap : cap.withTrimmedBottom(cap.getHeight() * 0.36f)).translated(0, 0.6f), juce::Justification::centred, 0.18f);
     }
     if (use > 0.05f) {
         /* where the thumb lands: the print rubbed thin in places, the cap polished (a little off the middle) */
         juce::uint32 sd = (juce::uint32)label.hashCode() * 2654435761u + 7u;
         auto rnd = [&sd]() { sd ^= sd << 13; sd ^= sd >> 17; sd ^= sd << 5; return (float)(sd >> 8) / 16777216.0f; };
-        Colour capCol = on ? juce::Colours::white.interpolatedWith(lamp, 0.45f) : lamp.withMultipliedBrightness(0.24f);
+        Colour capCol = on ? juce::Colours::white.interpolatedWith(lamp, 0.45f) : lamp.withMultipliedBrightness(0.36f);
         float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), label);
         for (int i = 0, n = (int)(use * 26.0f); i < n; i++) {
             float x = cap.getCentreX() + (rnd() - 0.5f) * tw * 0.8f + 2.0f, y = cap.getCentreY() + (rnd() - 0.5f) * 8.0f;
@@ -357,7 +357,7 @@ void Button::paint(juce::Graphics &g)
     }
     if (sub.isNotEmpty()) {
         g.setFont(F.heading(10.5f));
-        g.setColour(on ? Colour(0xff140403).withAlpha(0.7f) : Colour(0xffeee4d8).withAlpha(0.5f));
+        g.setColour(Colour(0xff0c0303).withAlpha(on ? 0.7f : 0.6f));
         g.drawText(sub, cap.withTrimmedTop(cap.getHeight() * 0.58f).translated(0, -1.0f), juce::Justification::centred, false);
     }
 }
@@ -869,14 +869,14 @@ void Panel::build()
     auto *hold = button(Button::SWITCH, FkProcessor::X_HOLD, "HOLD", AMBER, { 586, 800, 104, 58 });
     hold->sub = "DRONE";
     hold->use = 1.0f;
-    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", C_ICE, { 696, 800, 104, 58 });
+    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", AMBER, { 696, 800, 104, 58 });
     frz->sub = "ENDLESS";
     frz->use = 0.6f;
-    auto *dice = button(Button::ACTION, FkProcessor::X_HOLD, "DICE", RED, { 806, 800, 104, 58 });
+    auto *dice = button(Button::ACTION, FkProcessor::X_HOLD, "DICE", AMBER, { 806, 800, 104, 58 });
     dice->sub = "SHIFT: DEEP";
     dice->use = 0.9f;
     dice->onPress = [this](const juce::ModifierKeys &m) { proc.dice(m.isShiftDown() || m.isPopupMenu()); touched(P_SEED); };
-    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", C_WHITE, { 916, 800, 104, 58 });
+    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", AMBER, { 916, 800, 104, 58 });
     init->sub = "FACTORY";
     init->use = 0.3f;
     init->onPress = [this](const juce::ModifierKeys &) { proc.factory(); touched(FkProcessor::X_ALGO); };
@@ -893,7 +893,7 @@ void Panel::build()
             for (auto &c : controls) c->repaint();
         };
     }
-    auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", RED, { 970, 896, 54, 40 });
+    auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", AMBER, { 970, 896, 54, 40 });
     store->small = true;
     store->use = 0.45f;
     store->lit = [this] { return storeArmed; };

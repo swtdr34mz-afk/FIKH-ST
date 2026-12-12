@@ -467,60 +467,46 @@ void glowText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r
 } // namespace fk_art
 
 namespace fk_art {
-/* a key, as on KITT's dashboard (facelift 12.12.2026): a backlit lens of coloured plastic in a dark grey bezel.
-   Unlit the lens still shows its colour, deep and dim, a lamp's reflection on its gloss; lit, the bulb behind it
-   makes it glow - hottest in the middle, its colour saturated toward the rim - and the light spills onto the bezel
-   and the panel, running out inside the key's own component. Each lens a hair off true, each with its own wear */
+/* a key, as on KITT's dashboard (facelift 12.12.2026): an 80s push lens, very round at the corners, set flush with
+   the panel in a narrow dark gap - nothing stands out, a hand passing over would not feel it. The lens is coloured
+   plastic with the bulb behind it: unlit it still shows its colour, dim; lit it glows, hottest in the middle. The
+   lettering is printed black on it. Its light leaks out of the gap, in the lens' own shape */
 void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, bool on, int seed)
 {
     using namespace juce;
     Random rnd(seed * 31337 + 3);
-    auto r = r0.translated((rnd.nextFloat() - 0.5f) * 0.8f, (rnd.nextFloat() - 0.5f) * 0.6f);
-    if (on) {   /* the glow on the panel around it */
-        auto c = r.getCentre();
-        ColourGradient halo(lamp.withAlpha(0.42f), c.x, c.y, lamp.withAlpha(0.0f), c.x + r.getWidth() * 0.5f + 5.0f, c.y, true);
-        halo.addColour(0.62, lamp.withAlpha(0.16f));
-        g.setGradientFill(halo);
-        g.fillEllipse(r0.expanded(4.0f, 5.0f));
-    }
-    /* the lens is the key itself, as on the car: a thick piece of coloured plastic standing a little proud of the
-       panel in a narrow dark gap; its lower side shows the plastic's depth */
-    auto lens = r.withTrimmedBottom(2.0f);
-    const float lr = jmin(13.0f, lens.getHeight() * 0.42f);
-    g.setColour(Colours::black.withAlpha(0.85f)); g.fillRoundedRectangle(r.expanded(1.4f), lr + 1.4f);
-    g.setColour(on ? lamp.withMultipliedBrightness(0.45f) : lamp.withMultipliedBrightness(0.08f));
-    g.fillRoundedRectangle(r.withTrimmedTop(2.0f), lr);                                   /* its side */
+    auto lens = r0.translated((rnd.nextFloat() - 0.5f) * 0.6f, (rnd.nextFloat() - 0.5f) * 0.4f);
+    const float lr = lens.getHeight() * 0.45f;
+    if (on)                                                             /* the light out of the gap */
+        for (int i = 3; i >= 1; i--) {
+            g.setColour(lamp.withAlpha(0.05f * (float)(4 - i)));
+            g.fillRoundedRectangle(lens.expanded(1.6f * (float)i), lr + 1.6f * (float)i);
+        }
+    g.setColour(Colours::black); g.fillRoundedRectangle(lens.expanded(1.3f), lr + 1.3f);   /* the gap */
     if (on) {
         auto c = lens.getCentre();
-        ColourGradient cg(Colours::white.interpolatedWith(lamp, 0.35f), c.x - lens.getWidth() * 0.04f, c.y - lens.getHeight() * 0.05f,
-                          lamp.withMultipliedSaturation(1.15f).withMultipliedBrightness(0.8f), lens.getRight(), lens.getBottom(), true);
-        cg.addColour(0.30, lamp.interpolatedWith(Colours::white, 0.22f));
-        cg.addColour(0.70, lamp);
+        ColourGradient cg(Colours::white.interpolatedWith(lamp, 0.45f), c.x, c.y, lamp.withMultipliedBrightness(0.85f),
+                          lens.getRight(), lens.getBottom(), true);
+        cg.addColour(0.35, lamp.interpolatedWith(Colours::white, 0.15f));
+        cg.addColour(0.75, lamp);
         g.setGradientFill(cg);
     } else {
-        g.setGradientFill(ColourGradient(lamp.withMultipliedBrightness(0.30f).withMultipliedSaturation(0.85f), lens.getX(), lens.getY(),
-                                         lamp.withMultipliedBrightness(0.13f), lens.getX(), lens.getBottom(), false));
+        auto c = lens.getCentre();
+        g.setGradientFill(ColourGradient(lamp.withMultipliedBrightness(0.40f).withMultipliedSaturation(0.9f), c.x, c.y,
+                                         lamp.withMultipliedBrightness(0.26f), lens.getRight(), lens.getBottom(), true));
     }
     g.fillRoundedRectangle(lens, lr);
     {
         Graphics::ScopedSaveState ss(g);
         Path clip; clip.addRoundedRectangle(lens, lr);
         g.reduceClipRegion(clip);
-        if (on) {   /* the bulb's filament: a faint hotter bar behind the middle */
-            auto c = lens.getCentre();
-            g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.22f), c.x, c.y, Colours::transparentWhite, c.x + lens.getWidth() * 0.3f, c.y, true));
-            g.fillEllipse(lens.reduced(lens.getWidth() * 0.18f, lens.getHeight() * 0.2f));
-        }
-        /* the gloss: the lamp mirrored as a soft band in the upper half, the lower edge a little darker */
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(on ? 0.22f : 0.16f), lens.getX(), lens.getY(),
-                                         Colours::transparentWhite, lens.getX(), lens.getY() + lens.getHeight() * 0.48f, false));
-        g.fillRoundedRectangle(lens.reduced(1.2f, 1.0f).withHeight(lens.getHeight() * 0.46f), lr * 0.8f);
-        g.setGradientFill(ColourGradient(Colours::transparentBlack, 0.0f, lens.getBottom() - lens.getHeight() * 0.3f,
-                                         Colours::black.withAlpha(on ? 0.15f : 0.35f), 0.0f, lens.getBottom(), false));
+        /* flat plastic: the lamp's reflection a soft, even sheen across the upper left, no bulge */
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(on ? 0.10f : 0.08f), lens.getX(), lens.getY(),
+                                         Colours::transparentWhite, lens.getX() + lens.getWidth() * 0.6f, lens.getBottom(), false));
         g.fillRect(lens);
-        for (int i = 0, n = 3 + rnd.nextInt(6); i < n; i++) {   /* dust on the lens, a fine scratch now and then */
+        for (int i = 0, n = 3 + rnd.nextInt(6); i < n; i++) {   /* dust, a fine scratch now and then */
             float x = lens.getX() + rnd.nextFloat() * lens.getWidth(), y = lens.getY() + rnd.nextFloat() * lens.getHeight();
-            g.setColour(Colour(0xffd8d2c8).withAlpha(0.12f + 0.15f * rnd.nextFloat()));
+            g.setColour(Colour(0xffd8d2c8).withAlpha(0.10f + 0.12f * rnd.nextFloat()));
             g.fillEllipse(x, y, 0.8f, 0.8f);
         }
         if (rnd.nextFloat() < 0.3f) {
@@ -529,6 +515,5 @@ void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, boo
             g.drawLine(x, y, x + 3.0f + 5.0f * rnd.nextFloat(), y + (rnd.nextFloat() - 0.5f) * 2.0f, 0.5f);
         }
     }
-    g.setColour(Colours::black.withAlpha(0.5f)); g.drawRoundedRectangle(lens, lr, 0.7f);
 }
 }
