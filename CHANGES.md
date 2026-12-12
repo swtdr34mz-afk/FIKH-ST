@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- Facelift: the panel as black car paint with the studio mirrored in its clear coat, every knob with its own wear, the room's windows mirrored in the display glass (each display its own part), keys as backlit coloured lenses in a dark bezel, as on the dashboard of a certain talking car (each with its own wear), larger and brighter names under the knobs and buttons, the VCA knobs centred in their bay, PHONE centred in the header, the name sits higher, a cleaner footer [minor]
+- Facelift: the panel as black car paint with the studio mirrored in its clear coat, every knob with its own wear, the room's windows mirrored in the display glass (each display its own part), keys as backlit coloured lenses with their second line printed on the lens, as on the dashboard of a certain talking car (each with its own wear), larger and brighter names under the knobs and buttons, the VCA knobs centred in their bay, PHONE centred in the header, the name sits higher, a cleaner footer [minor]
 
 ## 0.7.9
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->

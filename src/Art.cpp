@@ -483,17 +483,13 @@ void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, boo
         g.setGradientFill(halo);
         g.fillEllipse(r0.expanded(4.0f, 5.0f));
     }
-    /* the bezel: dark grey satin plastic, its top edge catching the lamp, a shadow under it */
-    const float br = jmin(7.0f, r.getHeight() * 0.3f);
-    g.setColour(Colours::black.withAlpha(0.55f)); g.fillRoundedRectangle(r.translated(0.0f, 1.5f), br);
-    g.setGradientFill(ColourGradient(Colour(0xff45474c), r.getX(), r.getY(), Colour(0xff1c1d20), r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle(r, br);
-    if (on) { g.setColour(lamp.withAlpha(0.12f)); g.fillRoundedRectangle(r, br); }
-    g.setColour(Colours::white.withAlpha(0.16f)); g.drawLine(r.getX() + br, r.getY() + 0.6f, r.getRight() - br, r.getY() + 0.6f, 0.9f);
-    /* the lens, set into it */
-    auto lens = r.reduced(jmin(4.0f, r.getHeight() * 0.13f));
-    const float lr = jmin(5.0f, lens.getHeight() * 0.32f);
-    g.setColour(Colours::black.withAlpha(0.8f)); g.fillRoundedRectangle(lens.expanded(1.0f), lr + 1.0f);
+    /* the lens is the key itself, as on the car: a thick piece of coloured plastic standing a little proud of the
+       panel in a narrow dark gap; its lower side shows the plastic's depth */
+    auto lens = r.withTrimmedBottom(2.0f);
+    const float lr = jmin(13.0f, lens.getHeight() * 0.42f);
+    g.setColour(Colours::black.withAlpha(0.85f)); g.fillRoundedRectangle(r.expanded(1.4f), lr + 1.4f);
+    g.setColour(on ? lamp.withMultipliedBrightness(0.45f) : lamp.withMultipliedBrightness(0.08f));
+    g.fillRoundedRectangle(r.withTrimmedTop(2.0f), lr);                                   /* its side */
     if (on) {
         auto c = lens.getCentre();
         ColourGradient cg(Colours::white.interpolatedWith(lamp, 0.35f), c.x - lens.getWidth() * 0.04f, c.y - lens.getHeight() * 0.05f,

@@ -318,7 +318,7 @@ void Button::paint(juce::Graphics &g)
 {
     bool on = isLit();
     if (blink && blink()) on = (panel.frame / 8) % 2 == 0;
-    const float subH = sub.isEmpty() ? 0.0f : 14.0f;
+    const float subH = 0.0f;   /* (the second line sits on the lens, as on the car: NORMAL / CRUISE) */
     auto b = getLocalBounds().toFloat().reduced(PAD + 4.0f).withTrimmedBottom(subH);
     g.setOpacity(1.0f);
     fk_art::keyCap(g, b, lamp, on, label.hashCode() + param * 17);
@@ -334,10 +334,10 @@ void Button::paint(juce::Graphics &g)
     }
     if (on) {
         g.setColour(Colour(0xff140403).withAlpha(0.78f));
-        fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
+        fk_art::italicText(g, label, (sub.isEmpty() ? cap : cap.withTrimmedBottom(cap.getHeight() * 0.36f)).translated(0, 0.6f), juce::Justification::centred, 0.18f);
     } else {
-        g.setColour(Colour(0xffe6ddd2).withAlpha(0.62f));
-        fk_art::italicText(g, label, cap.translated(0, 0.6f), juce::Justification::centred, 0.18f);
+        g.setColour(Colour(0xffeee4d8).withAlpha(0.7f));
+        fk_art::italicText(g, label, (sub.isEmpty() ? cap : cap.withTrimmedBottom(cap.getHeight() * 0.36f)).translated(0, 0.6f), juce::Justification::centred, 0.18f);
     }
     if (use > 0.05f) {
         /* where the thumb lands: the print rubbed thin in places, the cap polished (a little off the middle) */
@@ -355,10 +355,10 @@ void Button::paint(juce::Graphics &g)
         juce::ColourGradient pol(Colour(0xffffffff).withAlpha(0.06f * use), px, py, Colour(0x00ffffff), px + pr, py, true);
         g.setGradientFill(pol); g.fillEllipse(px - pr, py - pr * 0.75f, 2 * pr, 1.5f * pr);
     }
-    if (subH > 0) {
-        g.setFont(F.heading(11.0f));
-        g.setColour(Panel::LABEL.withAlpha(0.8f));
-        g.drawText(sub, juce::Rectangle<float>(b.getX() - 10.0f, b.getBottom() + 7.0f, b.getWidth() + 20.0f, 12.0f), juce::Justification::centred, false);
+    if (sub.isNotEmpty()) {
+        g.setFont(F.heading(10.5f));
+        g.setColour(on ? Colour(0xff140403).withAlpha(0.7f) : Colour(0xffeee4d8).withAlpha(0.5f));
+        g.drawText(sub, cap.withTrimmedTop(cap.getHeight() * 0.58f).translated(0, -1.0f), juce::Justification::centred, false);
     }
 }
 
