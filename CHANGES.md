@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - Facelift: the panel as black car paint with the studio mirrored in its clear coat, every knob with its own wear, the room's windows mirrored in the display glass (each display its own part), keys as 80s push lenses flush with the panel, very round, lettering printed black on them (PERFORM all yellow, VERB all red), as on the dashboard of a certain talking car (each with its own wear), larger and brighter names under the knobs and buttons, the VCA knobs centred in their bay, PHONE centred in the header, the name sits higher, a cleaner footer [minor]
+- More from the car's dashboard: a voice box that pulses with the sound, the seed in red seven-segment digits, the output as green-yellow-red bar graphs with a printed scale, cream scales round the large knobs, the snapshot keys coloured like the console keypad, octagonal bezels on the LFO screens
 
 ## 0.7.9
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->

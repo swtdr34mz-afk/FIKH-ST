@@ -568,6 +568,29 @@ void Scanner::paint(juce::Graphics &g)
 }
 
 /* ---------------------------------------------------------------------------------- windows --- */
+/* a red seven-segment digit, slanted as on the car's speedo; the unlit segments show faintly (all "8") */
+static void seg7(juce::Graphics &g, juce::Rectangle<float> r, int digit, Colour col)
+{
+    static const unsigned char M[10] = { 0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f };
+    const unsigned char m = digit >= 0 && digit <= 9 ? M[digit] : 0;
+    const float w = r.getWidth(), h = r.getHeight(), t = w * 0.17f, sl = 0.12f;
+    auto P = [&](float x, float y) { return juce::Point<float>(r.getX() + x + (h - y) * sl, r.getY() + y); };
+    auto bar = [&](juce::Point<float> a, juce::Point<float> b, bool on) {
+        juce::Path p;
+        auto d = (b - a); float L = d.getDistanceFromOrigin(); auto u = d / L, n = juce::Point<float>(-u.y, u.x) * (t * 0.5f);
+        p.startNewSubPath(a + u * (t * 0.1f)); p.lineTo(a + u * (t * 0.6f) + n); p.lineTo(b - u * (t * 0.6f) + n);
+        p.lineTo(b - u * (t * 0.1f)); p.lineTo(b - u * (t * 0.6f) - n); p.lineTo(a + u * (t * 0.6f) - n); p.closeSubPath();
+        if (on) {
+            g.setColour(col.withAlpha(0.25f)); g.strokePath(p, juce::PathStrokeType(t * 0.7f));
+            g.setColour(col.interpolatedWith(juce::Colours::white, 0.25f)); g.fillPath(p);
+        } else { g.setColour(col.withMultipliedBrightness(0.16f)); g.fillPath(p); }
+    };
+    const float x0 = t * 0.5f, x1 = w - t * 0.5f - h * sl, y0 = t * 0.5f, y1 = h * 0.5f, y2 = h - t * 0.5f;
+    bar(P(x0, y0), P(x1, y0), m & 1); bar(P(x1, y0), P(x1, y1), m & 2); bar(P(x1, y1), P(x1, y2), m & 4);
+    bar(P(x0, y2), P(x1, y2), m & 8); bar(P(x0, y1), P(x0, y2), m & 16); bar(P(x0, y0), P(x0, y1), m & 32);
+    bar(P(x0, y1), P(x1, y1), m & 64);
+}
+
 void Window::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
@@ -575,29 +598,32 @@ void Window::paint(juce::Graphics &g)
     g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(r.expanded(1.0f), 4.0f);
     fk_art::redGlass(g, r, 3.0f);
     float v = panel.proc.norm(param);
-    if (param == P_SEED) {
-        auto &F = Fonts::get();
-        juce::String t = "#" + juce::String((int)std::lround(v * 127.0f)).paddedLeft('0', 3);
-        dotMatrix(g, r.reduced(3.0f), 2.1f, Panel::RED, grid, [&](juce::Graphics &m) {
-            m.setColour(juce::Colours::white);
-            m.setFont(F.mono_(34.0f));
-            m.drawText(t, r, juce::Justification::centred, false);
-        });
-    } else {
-        const int N = 14;
-        float bw = (r.getWidth() - 12.0f) / (float)N;
-        for (int i = 0; i < N; i++) {
-            juce::Rectangle<float> b(r.getX() + 6.0f + (float)i * bw + 1.0f, r.getY() + 6.0f, bw - 2.0f, r.getHeight() - 12.0f);
-            bool on = (float)i < v * (float)N + 0.5f && v > 0.004f;
-            if (on) {
-                g.setColour(Panel::RED.withAlpha(0.2f)); g.fillRoundedRectangle(b.expanded(2.5f), 2.0f);
-                juce::ColourGradient lg(Colour(0xffffcdb8), b.getCentreX(), b.getCentreY(), Panel::RED, b.getRight(), b.getBottom(), true);
-                g.setGradientFill(lg); g.fillRoundedRectangle(b, 1.0f);
-            } else {
-                g.setColour(Colour(0xff2c0605)); g.fillRoundedRectangle(b, 1.0f);
+    if (param == P_SEED) {                       /* the throw's number in red seven-segment digits, as on the speedo */
+        const int n = (int)std::lround(v * 127.0f);
+        const float dh = r.getHeight() - 14.0f, dw = dh * 0.58f, gap = dw * 0.32f, tw = 3.0f * dw + 2.0f * gap;
+        for (int i = 0; i < 3; i++) {
+            int dig = i == 0 ? n / 100 : i == 1 ? (n / 10) % 10 : n % 10;
+            seg7(g, { r.getCentreX() - tw * 0.5f + (float)i * (dw + gap), r.getY() + 7.0f, dw, dh }, dig, Panel::RED);
+        }
+    } else {                                     /* the voice box: three columns of red lamps, pulsing with the sound */
+        const float lv = juce::jlimit(0.0f, 1.0f, panel.proc.level.load() * 3.0f);
+        const int rows = 7;
+        const float cw = r.getWidth() * 0.18f, gapx = r.getWidth() * 0.07f, rh = (r.getHeight() - 10.0f) / (float)rows;
+        const float t = (float)juce::Time::getMillisecondCounter() * 0.001f;
+        for (int c = 0; c < 3; c++) {
+            float cx = r.getCentreX() + (float)(c - 1) * (cw + gapx);
+            float amp = c == 1 ? lv : lv * (0.62f + 0.12f * std::sin(t * 9.0f + (float)c * 2.1f));
+            int lit = (int)std::lround(amp * (float)(rows / 2 + 1));
+            for (int k = 0; k < rows; k++) {
+                int dist = std::abs(k - rows / 2);
+                bool on = lv > 0.02f && dist < lit;
+                juce::Rectangle<float> b(cx - cw * 0.5f, r.getY() + 5.0f + (float)k * rh + 0.8f, cw, rh - 1.6f);
+                if (on) {
+                    g.setColour(Panel::RED.withAlpha(0.22f)); g.fillRoundedRectangle(b.expanded(1.5f), 1.5f);
+                    g.setGradientFill(juce::ColourGradient(Colour(0xffffd2c0), b.getCentreX(), b.getCentreY(), Panel::RED, b.getRight(), b.getBottom(), true));
+                } else g.setColour(Colour(0xff2a0605));
+                g.fillRoundedRectangle(b, 1.0f);
             }
-            g.setColour(Colour(0x22ffffff));
-            for (float y = b.getY() + 2.0f; y < b.getBottom(); y += 3.0f) g.drawHorizontalLine((int)y, b.getX(), b.getRight());
         }
     }
     fk_art::glassShine(g, r, 3.0f, getPosition().toFloat());
@@ -622,9 +648,22 @@ void LfoView::paint(juce::Graphics &g)
 {
     auto &F = Fonts::get();
     auto r = getLocalBounds().toFloat();
-    g.setColour(Colour(0x60c8ccd2)); g.drawRoundedRectangle(r.expanded(1.5f), 5.0f, 1.0f);
-    g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(r, 5.0f);
-    fk_art::redGlass(g, r.reduced(1.5f), 4.0f);
+    /* the bezel cut as the car's monitors: an octagon */
+    auto oct = [](juce::Rectangle<float> q, float c) {
+        juce::Path p;
+        p.startNewSubPath(q.getX() + c, q.getY()); p.lineTo(q.getRight() - c, q.getY()); p.lineTo(q.getRight(), q.getY() + c);
+        p.lineTo(q.getRight(), q.getBottom() - c); p.lineTo(q.getRight() - c, q.getBottom()); p.lineTo(q.getX() + c, q.getBottom());
+        p.lineTo(q.getX(), q.getBottom() - c); p.lineTo(q.getX(), q.getY() + c); p.closeSubPath();
+        return p;
+    };
+    g.setColour(Colour(0xff26272a)); g.fillPath(oct(r, 12.0f));
+    g.setColour(Colour(0x50c8ccd2)); g.strokePath(oct(r.reduced(0.5f), 12.0f), juce::PathStrokeType(1.0f));
+    g.setColour(Colour(0xff000000)); g.fillPath(oct(r.reduced(4.0f), 9.0f));
+    {
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(oct(r.reduced(5.0f), 8.0f));
+        fk_art::redGlass(g, r.reduced(5.0f), 0.0f);
+    }
     auto &P = panel.proc;
     const int shape = (int)std::lround(P.param(FkProcessor::lfoParam(lfo, FkProcessor::L_SHAPE))->convertFrom0to1(P.norm(FkProcessor::lfoParam(lfo, FkProcessor::L_SHAPE))));
     const int destC = (int)std::lround(P.param(FkProcessor::lfoParam(lfo, FkProcessor::L_DEST))->convertFrom0to1(P.norm(FkProcessor::lfoParam(lfo, FkProcessor::L_DEST))));
@@ -726,26 +765,40 @@ void ProcLamps::paint(juce::Graphics &g)
 /* ----------------------------------------------------------------------------------- meters --- */
 void Meters::paint(juce::Graphics &g)
 {
+    /* the output as the car's bar graphs: green, then yellow, then red; a cream scale printed under them */
     auto &F = Fonts::get();
     auto box = getLocalBounds().toFloat();
     const int N = 22;
+    const Colour CREAM(0xffe8dcb0), GREEN(0xff39ff6e), YEL(0xffffd23a);
+    const float lw = (box.getWidth() - 20.0f) / (float)N;
     g.setFont(F.heading(10.0f));
     for (int c = 0; c < 2; c++) {
-        float y = box.getY() + 4.0f + (float)c * 17.0f;
-        g.setColour(C_DIM);
-        g.drawText(c == 0 ? "L" : "R", juce::Rectangle<float>(box.getX(), y - 1.0f, 12.0f, 12.0f), juce::Justification::centred, false);
+        float y = box.getY() + 2.0f + (float)c * 13.0f;
+        g.setColour(CREAM.withAlpha(0.8f));
+        g.drawText(c == 0 ? "L" : "R", juce::Rectangle<float>(box.getX(), y - 2.0f, 12.0f, 12.0f), juce::Justification::centred, false);
         float lv = c == 0 ? l : r;
         float db = lv > 1e-5f ? 20.0f * std::log10(lv) : -100.0f;
-        float lw = (box.getWidth() - 20.0f) / (float)N;
         for (int i = 0; i < N; i++) {
             float th = -42.0f + 42.0f * (float)i / (float)(N - 1);
             bool on = db >= th;
             if (i == N - 1) on = clipHold > 0.0f;
-            juce::Rectangle<float> b(box.getX() + 18.0f + (float)i * lw, y, lw - 2.0f, 10.0f);
-            Colour col = i == N - 1 ? Colour(0xffffffff) : i >= N - 5 ? Panel::AMBER : Panel::RED;
-            g.setColour(on ? col : col.withMultipliedBrightness(0.14f)); g.fillRoundedRectangle(b, 1.5f);
-            if (on) { g.setColour(col.withAlpha(0.2f)); g.fillRoundedRectangle(b.expanded(2.0f), 2.5f); }
+            juce::Rectangle<float> b(box.getX() + 18.0f + (float)i * lw, y, lw - 2.0f, 8.0f);
+            Colour col = i >= N - 4 ? Panel::RED : i >= N - 9 ? YEL : GREEN;
+            g.setColour(on ? col : col.withMultipliedBrightness(0.13f)); g.fillRect(b);
+            if (on) { g.setColour(col.withAlpha(0.18f)); g.fillRect(b.expanded(1.5f)); }
         }
+    }
+    float sy = box.getY() + 27.0f;
+    g.setColour(CREAM.withAlpha(0.55f));
+    g.drawHorizontalLine((int)sy, box.getX() + 18.0f, box.getX() + 18.0f + lw * (float)N - 2.0f);
+    g.setFont(F.heading(8.5f));
+    for (int i = 0; i <= N; i += 3) {
+        float x = box.getX() + 18.0f + (float)i * lw - 1.0f;
+        g.fillRect(x, sy, 1.0f, i % 6 == 0 ? 4.0f : 2.5f);
+    }
+    for (auto [i, t] : std::vector<std::pair<int, const char *>>{ { 0, "-42" }, { 11, "-21" }, { 18, "-8" }, { 22, "0" } }) {
+        float x = box.getX() + 18.0f + (float)i * lw - 1.0f;
+        g.drawText(t, juce::Rectangle<float>(x - 12.0f, sy + 3.0f, 24.0f, 10.0f), juce::Justification::centred, false);
     }
 }
 
@@ -881,7 +934,8 @@ void Panel::build()
     init->use = 0.3f;
     init->onPress = [this](const juce::ModifierKeys &) { proc.factory(); touched(FkProcessor::X_ALGO); };
     for (int s = 0; s < FkProcessor::NSNAP; s++) {
-        auto *b = button(Button::ACTION, FkProcessor::X_HOLD, juce::String(s + 1).toRawUTF8(), AMBER, { 586 + s * 48, 896, 44, 40 });
+        static const Colour KEYPAD[4] = { RED, Colour(0xff39e06a), AMBER, Colour(0xffff7a1a) };   /* (red, green, yellow, orange: the console keypad) */
+        auto *b = button(Button::ACTION, FkProcessor::X_HOLD, juce::String(s + 1).toRawUTF8(), KEYPAD[s % 4], { 586 + s * 48, 896, 44, 40 });
         b->small = true;
         b->use = s < 4 ? 0.55f - 0.08f * (float)s : 0.2f;            /* the first ones used most */
         b->lit = [this, s] { return proc.snapUsed(s); };
@@ -893,7 +947,7 @@ void Panel::build()
             for (auto &c : controls) c->repaint();
         };
     }
-    auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", AMBER, { 970, 896, 54, 40 });
+    auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", C_WHITE, { 970, 896, 54, 40 });
     store->small = true;
     store->use = 0.45f;
     store->lit = [this] { return storeArmed; };
@@ -901,7 +955,7 @@ void Panel::build()
     store->onPress = [this](const juce::ModifierKeys &) { storeArmed = !storeArmed; };
     auto *tg = button(Button::SWITCH, FkProcessor::X_TGLOBAL, "TIME GLOBAL", AMBER, { 586, 966, 124, 40 });
     tg->small = true;
-    meters.setBounds(724, 966, 300, 40); addAndMakeVisible(meters);
+    meters.setBounds(724, 962, 300, 44); addAndMakeVisible(meters);
     /* the LFO band: four LFOs, each RATE, DEPTH, its wave and target, SHAPE, SYNC */
     for (int k = 0; k < 4; k++) {
         const int x0 = 22 + k * 389, y0 = (int)MOD_Y;
@@ -968,6 +1022,20 @@ void Panel::paintKnobs(juce::Graphics &g)
         g.setOpacity(1.0f);
         g.drawImage(fk_3d::knob(d, 2.0f), box);
         g.drawImage(fk_art::knobWear(d, (juce::uint32)(k->param * 7919 + 13), k->use), box);
+        if (k->size == Knob::LARGE && dynamic_cast<Selector *>(k) == nullptr) {   /* a cream scale printed round it, as on the car's dash */
+            const Colour CREAM(0xffe8dcb0);
+            const float r0 = d * 0.5f + 21.0f;
+            g.setColour(CREAM.withAlpha(0.5f));
+            for (int i = 0; i <= 10; i++) {
+                float aa = -0.75f * PI + 1.5f * PI * (float)i / 10.0f, l = i % 5 == 0 ? 6.0f : 3.5f;
+                g.drawLine(c.x + std::sin(aa) * r0, c.y - std::cos(aa) * r0, c.x + std::sin(aa) * (r0 + l), c.y - std::cos(aa) * (r0 + l), 1.0f);
+            }
+            g.setFont(Fonts::get().heading(10.0f));
+            for (int i : { 0, 5, 10 }) {
+                float aa = -0.75f * PI + 1.5f * PI * (float)i / 10.0f, rr = r0 + 14.0f;
+                g.drawText(juce::String(i), juce::Rectangle<float>(c.x + std::sin(aa) * rr - 10.0f, c.y - std::cos(aa) * rr - 6.0f, 20.0f, 12.0f), juce::Justification::centred, false);
+            }
+        }
         float below = d * 0.5f + (k->size == Knob::SMALL ? 22.0f : k->size == Knob::ENCODER ? 22.0f : 30.0f);
         paintLabel(g, k->label, { c.x, c.y + below }, k->size != Knob::SMALL, k->size == Knob::SMALL ? 12.5f : k->size == Knob::MEDIUM ? 16.0f : 19.0f);
     }
