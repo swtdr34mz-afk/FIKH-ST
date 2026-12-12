@@ -112,6 +112,7 @@ public:
     juce::Colour lamp;
     int radioValue;
     bool small = false;
+    bool square = false;      /* a square key (the snapshot pad) instead of a round 80s lens */
     float use = 0.0f;                        /* how much it gets pressed: its cap polished, its print rubbed */
     static constexpr float PAD = 10.0f;      /* (room around it for the bezel's shadow and the light it leaks) */
 };

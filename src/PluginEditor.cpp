@@ -321,7 +321,7 @@ void Button::paint(juce::Graphics &g)
     const float subH = 0.0f;   /* (the second line sits on the lens, as on the car: NORMAL / CRUISE) */
     auto b = getLocalBounds().toFloat().reduced(PAD + 4.0f).withTrimmedBottom(subH);
     g.setOpacity(1.0f);
-    fk_art::keyCap(g, b, lamp, on, label.hashCode() + param * 17);
+    fk_art::keyCap(g, b, lamp, on, label.hashCode() + param * 17, square);
     /* the label, printed on the cap */
     auto cap = b.reduced(2.0f);
     const juce::String label = kind == CYCLE ? panel.proc.param(param)->getCurrentValueAsText().toUpperCase() : this->label;
@@ -607,8 +607,8 @@ void Window::paint(juce::Graphics &g)
         }
     } else {                                     /* the voice box: three columns of red lamps, pulsing with the sound */
         const float lv = juce::jlimit(0.0f, 1.0f, panel.proc.level.load() * 3.0f);
-        const int rows = 7;
-        const float cw = r.getWidth() * 0.18f, gapx = r.getWidth() * 0.07f, rh = (r.getHeight() - 10.0f) / (float)rows;
+        const int rows = 11;
+        const float cw = r.getWidth() * 0.2f, gapx = r.getWidth() * 0.08f, rh = (r.getHeight() - 14.0f) / (float)rows;
         const float t = (float)juce::Time::getMillisecondCounter() * 0.001f;
         for (int c = 0; c < 3; c++) {
             float cx = r.getCentreX() + (float)(c - 1) * (cw + gapx);
@@ -617,7 +617,7 @@ void Window::paint(juce::Graphics &g)
             for (int k = 0; k < rows; k++) {
                 int dist = std::abs(k - rows / 2);
                 bool on = lv > 0.02f && dist < lit;
-                juce::Rectangle<float> b(cx - cw * 0.5f, r.getY() + 5.0f + (float)k * rh + 0.8f, cw, rh - 1.6f);
+                juce::Rectangle<float> b(cx - cw * 0.5f, r.getY() + 7.0f + (float)k * rh + 0.9f, cw, rh - 1.8f);
                 if (on) {
                     g.setColour(Panel::RED.withAlpha(0.22f)); g.fillRoundedRectangle(b.expanded(1.5f), 1.5f);
                     g.setGradientFill(juce::ColourGradient(Colour(0xffffd2c0), b.getCentreX(), b.getCentreY(), Panel::RED, b.getRight(), b.getBottom(), true));
@@ -908,7 +908,7 @@ void Panel::build()
         }
     }
     seedWin.setBounds(912, 360, 112, 44); addAndMakeVisible(seedWin);
-    scanWin.setBounds(912, 432, 112, 44); addAndMakeVisible(scanWin);
+    scanWin.setBounds(906, 432, 124, 92);   /* (the voice box: room to breathe) */ addAndMakeVisible(scanWin);
     knob(P_SEED, "SEED", K::ENCODER, 700, 600);
     knob(P_SCAN, "SCAN", K::ENCODER, 910, 600);
     scanner.setBounds(540, 40, 520, 64); addAndMakeVisible(scanner);
@@ -937,6 +937,7 @@ void Panel::build()
         static const Colour KEYPAD[4] = { RED, Colour(0xff39e06a), AMBER, Colour(0xffff7a1a) };   /* (red, green, yellow, orange: the console keypad) */
         auto *b = button(Button::ACTION, FkProcessor::X_HOLD, juce::String(s + 1).toRawUTF8(), KEYPAD[s % 4], { 586 + s * 48, 896, 44, 40 });
         b->small = true;
+        b->square = true;                                              /* (square, as the console keypad) */
         b->use = s < 4 ? 0.55f - 0.08f * (float)s : 0.2f;            /* the first ones used most */
         b->lit = [this, s] { return proc.snapUsed(s); };
         b->blink = [this, s] { return proc.lastSnap == s && proc.snapUsed(s); };
@@ -949,6 +950,7 @@ void Panel::build()
     }
     auto *store = button(Button::ACTION, FkProcessor::X_HOLD, "STORE", C_WHITE, { 970, 896, 54, 40 });
     store->small = true;
+    store->square = true;
     store->use = 0.45f;
     store->lit = [this] { return storeArmed; };
     store->blink = [this] { return storeArmed; };

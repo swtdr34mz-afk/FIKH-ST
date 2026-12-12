@@ -471,12 +471,12 @@ namespace fk_art {
    the panel in a narrow dark gap - nothing stands out, a hand passing over would not feel it. The lens is coloured
    plastic with the bulb behind it: unlit it still shows its colour, dim; lit it glows, hottest in the middle. The
    lettering is printed black on it. Its light leaks out of the gap, in the lens' own shape */
-void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, bool on, int seed)
+void keyCap(juce::Graphics &g, juce::Rectangle<float> r0, juce::Colour lamp, bool on, int seed, bool square)
 {
     using namespace juce;
     Random rnd(seed * 31337 + 3);
     auto lens = r0.translated((rnd.nextFloat() - 0.5f) * 0.6f, (rnd.nextFloat() - 0.5f) * 0.4f);
-    const float lr = lens.getHeight() * 0.45f;
+    const float lr = square ? 2.0f : lens.getHeight() * 0.45f;
     if (on)                                                             /* the light out of the gap */
         for (int i = 3; i >= 1; i--) {
             g.setColour(lamp.withAlpha(0.05f * (float)(4 - i)));
