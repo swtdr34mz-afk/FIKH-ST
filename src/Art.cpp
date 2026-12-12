@@ -159,7 +159,8 @@ Image dent(float w, float h)
 }
 
 static std::map<long, Image> *knobCache = nullptr;
-void releaseCaches() { delete knobCache; knobCache = nullptr; }
+static Image *roomCache = nullptr;
+void releaseCaches() { delete knobCache; knobCache = nullptr; delete roomCache; roomCache = nullptr; }
 
 /* the wear on a knob (laid over the rendered one): its cap's gloss a hair different, fine scuffs in the clear coat,
  * now and then a print, a few specks of dust on the cap and in the knurl. No two alike */
@@ -286,23 +287,6 @@ Image grime(int w, int h, float scale, juce::uint32 seed, const std::vector<UseS
         g.setColour(Colour(0xffffffff).withAlpha(0.04f + 0.04f * r.next()));
         g.drawLine(x, y, x + len * std::cos(a), y + len * std::sin(a), 0.45f);
     }
-    {   /* a light scuff, as if something hard brushed past: a short lens of fine scratches in the clear coat, not all
-           the same way, whitened; a few tiny chips where it bit in */
-        Rng q(0x5C2Au);
-        const float cx = 1470.0f, cy = 690.0f;
-        for (int i = 0; i < 46; i++) {
-            float t = q.bi(), along = t * 34.0f, across = q.bi() * 6.0f * (1.0f - t * t);
-            float a = -0.18f + q.bi() * 0.12f, l = 3.0f + q.next() * 11.0f;
-            float x = cx + along, y = cy + across + along * -0.12f;
-            g.setColour(Colour(0xffffffff).withAlpha(0.10f + 0.22f * q.next() * (1.0f - std::abs(t) * 0.6f)));
-            g.drawLine(x, y, x + std::cos(a) * l, y + std::sin(a) * l, 0.3f + 0.25f * q.next());
-        }
-        for (int i = 0; i < 5; i++) {
-            float x = cx + q.bi() * 22.0f, y = cy + q.bi() * 3.0f - (x - cx) * 0.12f, w = 0.5f + q.next() * 0.7f;
-            g.setColour(Colour(0xc0000000)); g.fillEllipse(x - w, y - w * 0.6f + 0.4f, 2 * w, 1.2f * w);
-            g.setColour(Colour(0xff8a867e).withAlpha(0.8f)); g.fillEllipse(x - w * 0.7f, y - w * 0.45f, 1.4f * w, 0.9f * w);
-        }
-    }
     for (int i = 0; i < 140; i++) {
         float x = r.next() * W, y = r.next() * H, sz = 0.4f + r.next() * 0.7f;
         g.setColour(Colour(0xffd8d2c8).withAlpha(0.05f + 0.10f * r.next()));
@@ -385,29 +369,68 @@ void redGlass(juce::Graphics &g, juce::Rectangle<float> r, float radius)
     g.setGradientFill(in); g.fillRoundedRectangle(r, radius);
 }
 
-void glassShine(juce::Graphics &g, juce::Rectangle<float> r, float radius)
+/* what the glass of the displays mirrors: the room's windows across from the synth, in panel coordinates (each
+   display sees its own part of them - one a mullion, one the wall between two windows, one the tree line), out of
+   focus. A quarter-size map, blurred, white with alpha */
+static const Image &roomReflection()
 {
-    /* the glass in front of a display (facelift 12.12.2026): the desk lamp standing to the left mirrored in it as a
-       soft, unfocused glow with no edges, the glass a touch brighter at the top, the bezel's shadow at the bottom */
+    if (roomCache != nullptr) return *roomCache;
+    const int W = 400, H = 323;
+    std::vector<float> v((size_t)(W * H));
+    for (int j = 0; j < H; j++)
+        for (int i = 0; i < W; i++) {
+            float px = (float)i * 4.0f, py = (float)j * 4.0f, u = px + 0.18f * py;
+            float o = 0.0f;
+            auto pane = [&](float u0, float u1, float step) {
+                if (u < u0 || u > u1) return;
+                float m = std::fmod(u - u0, step);
+                if (m < 7.0f || m > step - 7.0f) return;                    /* the mullions */
+                float rowTop = py < 640.0f ? 228.0f + 0.04f * px : 1128.0f + 0.03f * px;
+                if (std::abs(py - rowTop) < 6.0f) return;                    /* the transom */
+                float hz = (py < 640.0f ? 285.0f : 1160.0f) + 9.0f * std::sin(px / 37.0f) + 6.0f * std::sin(px / 13.0f + 1.3f) + 4.0f * std::sin(px / 5.3f);
+                o = py < hz ? 1.0f - 0.35f * std::max(0.0f, std::min(1.0f, (py - (hz - 120.0f)) / 120.0f))   /* sky */
+                            : 0.22f;                                         /* trees, the street */
+            };
+            pane(380.0f, 1000.0f, 207.0f);
+            pane(1150.0f, 1900.0f, 250.0f);
+            v[(size_t)(j * W + i)] = o * (1.15f - 0.45f * px / 1600.0f);
+        }
+    for (int pass = 0; pass < 3; pass++) {                                   /* out of focus */
+        std::vector<float> t(v.size());
+        for (int j = 0; j < H; j++)
+            for (int i = 0; i < W; i++) {
+                float a = 0.0f;
+                for (int k = -2; k <= 2; k++) a += v[(size_t)(j * W + juce::jlimit(0, W - 1, i + k))];
+                t[(size_t)(j * W + i)] = a / 5.0f;
+            }
+        for (int j = 0; j < H; j++)
+            for (int i = 0; i < W; i++) {
+                float a = 0.0f;
+                for (int k = -2; k <= 2; k++) a += t[(size_t)(juce::jlimit(0, H - 1, j + k) * W + i)];
+                v[(size_t)(j * W + i)] = a / 5.0f;
+            }
+    }
+    roomCache = new Image(Image::ARGB, W, H, true);
+    Image::BitmapData bd(*roomCache, Image::BitmapData::writeOnly);
+    for (int j = 0; j < H; j++)
+        for (int i = 0; i < W; i++)
+            bd.setPixelColour(i, j, Colour::fromRGBA(236, 242, 250, (juce::uint8)std::lround(juce::jlimit(0.0f, 1.0f, v[(size_t)(j * W + i)]) * 62.0f)));
+    return *roomCache;
+}
+
+void glassShine(juce::Graphics &g, juce::Rectangle<float> r, float radius, juce::Point<float> at)
+{
+    /* the glass in front of a display (facelift 12.12.2026): the room's windows mirrored in it, soft and out of focus,
+       a different part in each display; the bezel's shadow at the bottom */
     juce::Graphics::ScopedSaveState ss(g);
     juce::Path clip; clip.addRoundedRectangle(r, radius);
     g.reduceClipRegion(clip);
-    const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
-    juce::ColourGradient top(Colour(0x12ffffff), 0, y, Colour(0x00ffffff), 0, y + h * 0.5f, false);
+    g.drawImageTransformed(roomReflection(), juce::AffineTransform::scale(4.0f).translated(-at.x, -at.y));
+    juce::ColourGradient top(Colour(0x0affffff), 0, r.getY(), Colour(0x00ffffff), 0, r.getY() + r.getHeight() * 0.4f, false);
     g.setGradientFill(top); g.fillRect(r);
-    auto blob = [&](float cx, float cy, float rx, float ry, juce::uint32 a) {
-        juce::Graphics::ScopedSaveState s2(g);
-        g.addTransform(juce::AffineTransform::scale(1.0f, ry / rx, cx, cy).rotated(-0.35f, cx, cy));
-        juce::ColourGradient lg(Colour(a), cx, cy, Colour(a & 0x00ffffffu), cx + rx, cy, true);
-        lg.addColour(0.45, Colour(((a >> 24) / 2) << 24 | 0xffffffu));
-        g.setGradientFill(lg); g.fillEllipse(cx - rx, cy - rx, 2 * rx, 2 * rx);
-    };
-    const float k = std::min(w, h * 3.0f);
-    blob(x + w * 0.16f, y + h * 0.28f, k * 0.30f, k * 0.12f, 0x58fff4e6u);     /* the lamp's shade */
-    blob(x + w * 0.22f, y + h * 0.40f, k * 0.55f, k * 0.25f, 0x1efff4e6u);     /* its wider glow */
-    juce::ColourGradient bot(Colour(0x00000000), 0, y + h * 0.7f, Colour(0x55000000), 0, r.getBottom(), false);
+    juce::ColourGradient bot(Colour(0x00000000), 0, r.getY() + r.getHeight() * 0.7f, Colour(0x55000000), 0, r.getBottom(), false);
     g.setGradientFill(bot); g.fillRect(r);
-    g.setColour(Colour(0x14ffffff)); g.drawHorizontalLine((int)y + 1, x + radius, r.getRight() - radius);
+    g.setColour(Colour(0x14ffffff)); g.drawHorizontalLine((int)r.getY() + 1, r.getX() + radius, r.getRight() - radius);
 }
 
 juce::Path textPath(const juce::Font &f, const juce::String &t, float x, float baseline, float shear)

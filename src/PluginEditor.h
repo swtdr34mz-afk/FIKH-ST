@@ -138,6 +138,8 @@ public:
     void advance(float dt, float level, bool sounding);
     static constexpr int N = 12;
     float lamp[N] = {};
+    int n = N;                 /* lamps in use */
+    bool kitt = false;         /* the car scanner: sweeps at its own pace, whatever plays */
 private:
     Panel &panel;
     float pos = 0.0f, dir = 1.0f;
@@ -229,6 +231,7 @@ private:
     std::vector<Knob *> knobs;
     Display display{ *this };
     Scanner scanner{ *this };
+    Scanner kitt{ *this };
     Window seedWin{ *this, P_SEED }, scanWin{ *this, P_SCAN };
     Meters meters{ *this };
     ProcLamps procLamps{ *this };
@@ -237,7 +240,6 @@ private:
     Grime grime;
     Light light;
     juce::Image face, console, tag;
-    juce::Image dentImg;
     double lastTime = 0;
     Knob *knob(int param, const char *label, Knob::Size s, int x, int y);
     Button *button(Button::Kind k, int param, const char *label, juce::Colour lamp, juce::Rectangle<int> r, int radio = 0);
