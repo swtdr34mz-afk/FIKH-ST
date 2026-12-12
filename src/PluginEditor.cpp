@@ -9,7 +9,7 @@
 using namespace fk_ui;
 using juce::Colour;
 
-const Colour Panel::RED(0xffff2a14), Panel::AMBER(0xffff2a14)   /* (one light for everything that glows: KITT red) */, Panel::CHROME(0xffdfe3e8), Panel::LABEL(0xffc3c8ce);
+const Colour Panel::RED(0xffff2a14), Panel::AMBER(0xffffae1f), Panel::CHROME(0xffdfe3e8), Panel::LABEL(0xffc3c8ce);
 
 namespace {
 constexpr float PI = 3.14159265f;
@@ -861,14 +861,14 @@ void Panel::build()
     auto *hold = button(Button::SWITCH, FkProcessor::X_HOLD, "HOLD", AMBER, { 586, 800, 104, 58 });
     hold->sub = "DRONE";
     hold->use = 1.0f;
-    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", RED, { 696, 800, 104, 58 });
+    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", C_ICE, { 696, 800, 104, 58 });
     frz->sub = "ENDLESS";
     frz->use = 0.6f;
     auto *dice = button(Button::ACTION, FkProcessor::X_HOLD, "DICE", RED, { 806, 800, 104, 58 });
     dice->sub = "SHIFT: DEEP";
     dice->use = 0.9f;
     dice->onPress = [this](const juce::ModifierKeys &m) { proc.dice(m.isShiftDown() || m.isPopupMenu()); touched(P_SEED); };
-    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", RED, { 916, 800, 104, 58 });
+    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", C_WHITE, { 916, 800, 104, 58 });
     init->sub = "FACTORY";
     init->use = 0.3f;
     init->onPress = [this](const juce::ModifierKeys &) { proc.factory(); touched(FkProcessor::X_ALGO); };
@@ -1029,7 +1029,7 @@ void Panel::paint(juce::Graphics &g)
     /* the top: the name in chrome, the line under it */
     {
         auto f = F.label(76.0f).withExtraKerningFactor(0.04f);
-        auto p = fk_art::textPath(f, "FIKH-ST", 56.0f, 102.0f, 0.24f);
+        auto p = fk_art::textPath(f, "FIKH-ST", 56.0f, 88.0f, 0.24f);
         auto b = p.getBounds();
         juce::DropShadow(Colour(0xd0000000), 8, { 0, 4 }).drawForPath(g, p);
         juce::ColourGradient cg(Colour(0xfff7f9fb), 0, b.getY(), Colour(0xff7b8087), 0, b.getBottom(), false);
@@ -1041,17 +1041,17 @@ void Panel::paint(juce::Graphics &g)
         g.setColour(Colour(0xcc000000)); g.strokePath(p, juce::PathStrokeType(1.0f));
         g.setColour(Colour(0x55ffffff)); g.strokePath(p, juce::PathStrokeType(0.5f), juce::AffineTransform::translation(0, -0.6f));
         juce::Path sw;                                                    /* a swoosh under it */
-        sw.startNewSubPath(54.0f, 114.0f);
-        sw.lineTo(b.getRight() + 30.0f, 112.0f);
-        sw.lineTo(b.getRight() + 8.0f, 117.0f);
-        sw.lineTo(48.0f, 118.0f);
+        sw.startNewSubPath(54.0f, 100.0f);
+        sw.lineTo(b.getRight() + 30.0f, 98.0f);
+        sw.lineTo(b.getRight() + 8.0f, 103.0f);
+        sw.lineTo(48.0f, 104.0f);
         sw.closeSubPath();
         g.setColour(RED.withAlpha(0.22f)); g.fillPath(sw, juce::AffineTransform::translation(0, 0.5f).scaled(1.0f, 1.0f));
         g.setColour(RED); g.fillPath(sw);
     }
     g.setFont(F.heading(11.0f));
     g.setColour(LABEL);
-    fk_art::italicText(g, "STEREO SYNTHESIS VOICE  +  PROCESSOR", { 58.0f, 122.0f, 400.0f, 14.0f }, juce::Justification::left, 0.2f);
+    fk_art::italicText(g, "STEREO SYNTHESIS VOICE  +  PROCESSOR", { 58.0f, 108.0f, 400.0f, 14.0f }, juce::Justification::left, 0.2f);
     if (tag.isValid()) {
         float tw = 230.0f, th = tw * (float)tag.getHeight() / (float)tag.getWidth();
         g.drawImage(tag, juce::Rectangle<float>(1318.0f, 58.0f, tw, th), juce::RectanglePlacement::centred);
