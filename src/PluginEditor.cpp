@@ -757,6 +757,7 @@ Panel::Panel(FkProcessor &p) : proc(p)
     addAndMakeVisible(*phone);
     face = fk_art::lacquer(W, H);
     console = fk_art::dashboard(1556, 306);
+    dentImg = fk_art::dent(110.0f, 72.0f);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     std::vector<fk_art::UseSpot> spots;
     for (auto *k : knobs) spots.push_back({ k->centre(), k->diameter() * 0.5f, k->use, false });
@@ -1011,9 +1012,8 @@ void Panel::paint(juce::Graphics &g)
         float tw = juce::GlyphArrangement::getStringWidth(F.heading(12.5f), t) + 12.0f;
         g.setColour(RED.withAlpha(0.6f)); g.fillRect(x + tw, y + 8.0f, w - tw, 1.0f);
     };
-    for (auto q : { juce::Point<float>(300.0f, 1040.0f), { 1310.0f, 1045.0f }, { 800.0f, 1050.0f } }) {   /* where hands rest */
-        juce::ColourGradient pm(Colour(0x0cffffff), q.x, q.y, Colour(0x00ffffff), q.x + 190.0f, q.y, true);
-        g.setGradientFill(pm); g.fillEllipse(q.x - 190.0f, q.y - 60.0f, 380.0f, 120.0f);
+    {   /* a dent in the console under the VCA knobs (no light pools painted on: light only lives in the shapes) */
+        g.drawImage(dentImg, { 225.0f, 962.0f, 110.0f, 72.0f });
     }
     title("VCA  /  MOTION", 44.0f, 768.0f, 490.0f);
     title("PERFORM", 586.0f, 768.0f, 438.0f);

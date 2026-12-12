@@ -73,19 +73,19 @@ Image lacquer(int w, int h)
                 float qx = (px - 310.0f) * c - (py - 250.0f) * sn, qy = (px - 310.0f) * sn + (py - 250.0f) * c;
                 float dx = std::abs(qx) - 250.0f, dy = std::abs(qy) - 130.0f;
                 float sd = std::max(dx, dy);
-                float in = 1.0f / (1.0f + std::exp(sd / 9.0f));
+                float in = 1.0f / (1.0f + std::exp(sd / 26.0f));
                 float hot = 0.75f + 0.25f * std::exp(-((qx + 90.0f) * (qx + 90.0f) + (qy + 40.0f) * (qy + 40.0f)) / 40000.0f);
-                refl += 46.0f * in * hot;
+                refl += 20.0f * in * hot;
             }
             for (int k = 0; k < 2; k++) {                                    /* window strips, diagonal */
                 float off = k == 0 ? 0.0f : 95.0f;
                 float t = (px * 0.42f + py * 0.91f), u = (px * 0.91f - py * 0.42f) - 560.0f - off;
-                float band = 1.0f / (1.0f + std::exp((std::abs(u) - (k == 0 ? 24.0f : 12.0f)) / 4.0f));
+                float band = 1.0f / (1.0f + std::exp((std::abs(u) - (k == 0 ? 24.0f : 12.0f)) / 10.0f));
                 float along = std::exp(-((t - 520.0f) * (t - 520.0f)) / 160000.0f);
-                refl += (k == 0 ? 17.0f : 11.0f) * band * along;
+                refl += (k == 0 ? 10.0f : 6.0f) * band * along;
             }
             refl += 7.0f * std::exp(-py / 70.0f) * (0.6f + 0.4f * std::exp(-((px - 500.0f) * (px - 500.0f)) / 400000.0f));
-            refl *= 0.86f + 0.28f * peel(px / 4.2f, py / 4.2f) * 0.7f + 0.28f * peel(px / 11.0f + 37.0f, py / 11.0f) * 0.3f;
+            refl *= 0.94f + 0.12f * peel(px / 40.0f + 37.0f, py / 40.0f);
             v += refl;
             float ex = std::min(fx, 1.0f - fx) * 18.0f, ey = std::min(fy, 1.0f - fy) * 12.0f;
             v *= 0.8f + 0.2f * std::min(1.0f, std::min(ex, ey));
@@ -116,6 +116,45 @@ Image dashboard(int w, int h)
         }
         std::swap(row, prev);
     }
+    return img;
+}
+
+/* a dent in the console's moulded plastic, as from a knock: a shallow bowl, its walls lit or shaded by where they
+   face the lamp (upper left), a little crease at the bottom; laid over the console */
+Image dent(float w, float h)
+{
+    Image img(Image::ARGB, (int)(w * SCALE), (int)(h * SCALE), true);
+    Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+    const int W = img.getWidth(), H = img.getHeight();
+    auto hgt = [&](float x, float y) {
+        float ex = (x - 0.5f) / 0.46f, ey = (y - 0.5f) / 0.46f;
+        float r2 = ex * ex + ey * ey;
+        float bowl = r2 < 1.0f ? -(1.0f - r2) * (1.0f - r2) : 0.0f;     /* a soft middle, a defined rim */
+        float crease = -0.18f * std::exp(-((ey - ex * 0.3f) * (ey - ex * 0.3f)) / 0.006f) * std::max(0.0f, 1.0f - r2 * 1.6f);
+        (void)crease;
+        return bowl;
+    };
+    const float lx = -0.55f, ly = -0.83f;
+    std::vector<float> sv((size_t)(W * H));
+    float smax = 1e-6f;
+    for (int j = 0; j < H; j++)
+        for (int i = 0; i < W; i++) {
+            float x = (float)i / (float)W, y = (float)j / (float)H, e = 1.0f / (float)W;
+            float gx = (hgt(x + e, y) - hgt(x - e, y)) / (2 * e) / w, gy = (hgt(x, y + e) - hgt(x, y - e)) / (2 * e) / h;
+            float s = -(gx * lx + gy * ly);                                 /* >0: the wall faces the lamp */
+            sv[(size_t)(j * W + i)] = s; smax = std::max(smax, std::abs(s));
+        }
+    for (int j = 0; j < H; j++)
+        for (int i = 0; i < W; i++) {
+            float s = sv[(size_t)(j * W + i)] / smax;
+            float a;
+            juce::uint8 c;
+            if (s > 0) {                                                    /* lit: soft, the lamp a crescent near the top of the wall */
+                a = 0.48f * std::pow(s, 1.3f);
+                c = 230;
+            } else { a = 0.6f * std::pow(-s, 0.8f); c = 0; }
+            bd.setPixelColour(i, j, Colour::fromRGBA(c, c, c, (juce::uint8)std::lround(std::min(1.0f, a) * 255.0f)));
+        }
     return img;
 }
 
@@ -247,31 +286,22 @@ Image grime(int w, int h, float scale, juce::uint32 seed, const std::vector<UseS
         g.setColour(Colour(0xffffffff).withAlpha(0.04f + 0.04f * r.next()));
         g.drawLine(x, y, x + len * std::cos(a), y + len * std::sin(a), 0.45f);
     }
-    {   /* a light scrape, as if someone brushed past it with something hard: a sheaf of near-parallel scratches
-           in the clear coat (whitened), one deeper down to the grey primer, a faint smear at its start */
+    {   /* a light scuff, as if something hard brushed past: a short lens of fine scratches in the clear coat, not all
+           the same way, whitened; a few tiny chips where it bit in */
         Rng q(0x5C2Au);
-        const float x0 = 1388.0f, y0 = 688.0f, len = 150.0f, ang = -0.09f;
-        const float ux = std::cos(ang), uy = std::sin(ang), nx = -uy, ny = ux;
-        juce::ColourGradient sm(Colour(0x10e8e4dc), x0 + 8.0f, y0, Colour(0x00e8e4dc), x0 + 30.0f, y0, true);
-        g.setGradientFill(sm); g.fillEllipse(x0 - 10.0f, y0 - 6.0f, 50.0f, 12.0f);
-        for (int i = 0; i < 11; i++) {
-            float o = q.bi() * 5.0f, s0 = q.next() * 40.0f, l = len * (0.35f + 0.65f * q.next());
-            juce::Path p;
-            for (int k = 0; k <= 12; k++) {
-                float t = s0 + l * (float)k / 12.0f, bow = 4.0f * (t / len) * (t / len) + q.bi() * 0.25f;
-                float xx = x0 + ux * t + nx * (o + bow), yy = y0 + uy * t + ny * (o + bow);
-                if (k == 0) p.startNewSubPath(xx, yy); else p.lineTo(xx, yy);
-            }
-            float fade = 0.07f + 0.16f * q.next();
-            g.setColour(Colour(0xffffffff).withAlpha(fade));
-            g.strokePath(p, juce::PathStrokeType(0.3f + 0.3f * q.next()));
+        const float cx = 1470.0f, cy = 690.0f;
+        for (int i = 0; i < 46; i++) {
+            float t = q.bi(), along = t * 34.0f, across = q.bi() * 6.0f * (1.0f - t * t);
+            float a = -0.18f + q.bi() * 0.12f, l = 3.0f + q.next() * 11.0f;
+            float x = cx + along, y = cy + across + along * -0.12f;
+            g.setColour(Colour(0xffffffff).withAlpha(0.10f + 0.22f * q.next() * (1.0f - std::abs(t) * 0.6f)));
+            g.drawLine(x, y, x + std::cos(a) * l, y + std::sin(a) * l, 0.3f + 0.25f * q.next());
         }
-        juce::Path deep;                                                  /* the one that went through */
-        deep.startNewSubPath(x0 + 22.0f, y0 + 1.5f);
-        deep.quadraticTo(x0 + 70.0f, y0 - 3.0f, x0 + 112.0f, y0 - 7.5f);
-        g.setColour(Colour(0xc0000000)); g.strokePath(deep, juce::PathStrokeType(2.0f), juce::AffineTransform::translation(0, 0.8f));
-        g.setColour(Colour(0xff7d7a74).withAlpha(0.85f)); g.strokePath(deep, juce::PathStrokeType(1.1f));
-        g.setColour(Colour(0x90ffffff)); g.strokePath(deep, juce::PathStrokeType(0.4f), juce::AffineTransform::translation(0, -0.5f));
+        for (int i = 0; i < 5; i++) {
+            float x = cx + q.bi() * 22.0f, y = cy + q.bi() * 3.0f - (x - cx) * 0.12f, w = 0.5f + q.next() * 0.7f;
+            g.setColour(Colour(0xc0000000)); g.fillEllipse(x - w, y - w * 0.6f + 0.4f, 2 * w, 1.2f * w);
+            g.setColour(Colour(0xff8a867e).withAlpha(0.8f)); g.fillEllipse(x - w * 0.7f, y - w * 0.45f, 1.4f * w, 0.9f * w);
+        }
     }
     for (int i = 0; i < 140; i++) {
         float x = r.next() * W, y = r.next() * H, sz = 0.4f + r.next() * 0.7f;
@@ -357,18 +387,27 @@ void redGlass(juce::Graphics &g, juce::Rectangle<float> r, float radius)
 
 void glassShine(juce::Graphics &g, juce::Rectangle<float> r, float radius)
 {
+    /* the glass in front of a display (facelift 12.12.2026): the desk lamp standing to the left mirrored in it as a
+       soft, unfocused glow with no edges, the glass a touch brighter at the top, the bezel's shadow at the bottom */
     juce::Graphics::ScopedSaveState ss(g);
     juce::Path clip; clip.addRoundedRectangle(r, radius);
     g.reduceClipRegion(clip);
-    juce::Path refl;
-    refl.startNewSubPath(r.getX(), r.getY());
-    refl.lineTo(r.getX() + r.getWidth() * 0.55f, r.getY());
-    refl.lineTo(r.getX() + r.getWidth() * 0.35f, r.getBottom());
-    refl.lineTo(r.getX(), r.getBottom());
-    refl.closeSubPath();
-    juce::ColourGradient rg(Colour(0x16ffffff), r.getX(), r.getY(), Colour(0x02ffffff), r.getX() + r.getWidth() * 0.5f, r.getBottom(), false);
-    g.setGradientFill(rg); g.fillPath(refl);
-    g.setColour(Colour(0x26ffffff)); g.drawHorizontalLine((int)r.getY() + 1, r.getX() + radius, r.getRight() - radius);
+    const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
+    juce::ColourGradient top(Colour(0x12ffffff), 0, y, Colour(0x00ffffff), 0, y + h * 0.5f, false);
+    g.setGradientFill(top); g.fillRect(r);
+    auto blob = [&](float cx, float cy, float rx, float ry, juce::uint32 a) {
+        juce::Graphics::ScopedSaveState s2(g);
+        g.addTransform(juce::AffineTransform::scale(1.0f, ry / rx, cx, cy).rotated(-0.35f, cx, cy));
+        juce::ColourGradient lg(Colour(a), cx, cy, Colour(a & 0x00ffffffu), cx + rx, cy, true);
+        lg.addColour(0.45, Colour(((a >> 24) / 2) << 24 | 0xffffffu));
+        g.setGradientFill(lg); g.fillEllipse(cx - rx, cy - rx, 2 * rx, 2 * rx);
+    };
+    const float k = std::min(w, h * 3.0f);
+    blob(x + w * 0.16f, y + h * 0.28f, k * 0.30f, k * 0.12f, 0x58fff4e6u);     /* the lamp's shade */
+    blob(x + w * 0.22f, y + h * 0.40f, k * 0.55f, k * 0.25f, 0x1efff4e6u);     /* its wider glow */
+    juce::ColourGradient bot(Colour(0x00000000), 0, y + h * 0.7f, Colour(0x55000000), 0, r.getBottom(), false);
+    g.setGradientFill(bot); g.fillRect(r);
+    g.setColour(Colour(0x14ffffff)); g.drawHorizontalLine((int)y + 1, x + radius, r.getRight() - radius);
 }
 
 juce::Path textPath(const juce::Font &f, const juce::String &t, float x, float baseline, float shear)

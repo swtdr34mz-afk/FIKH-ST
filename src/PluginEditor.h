@@ -237,6 +237,7 @@ private:
     Grime grime;
     Light light;
     juce::Image face, console, tag;
+    juce::Image dentImg;
     double lastTime = 0;
     Knob *knob(int param, const char *label, Knob::Size s, int x, int y);
     Button *button(Button::Kind k, int param, const char *label, juce::Colour lamp, juce::Rectangle<int> r, int radio = 0);
