@@ -9,7 +9,7 @@
 using namespace fk_ui;
 using juce::Colour;
 
-const Colour Panel::RED(0xffff2a14), Panel::AMBER(0xffffae1f), Panel::CHROME(0xffdfe3e8), Panel::LABEL(0xffc3c8ce);
+const Colour Panel::RED(0xffff2a14), Panel::AMBER(0xffff2a14)   /* (one light for everything that glows: KITT red) */, Panel::CHROME(0xffdfe3e8), Panel::LABEL(0xffc3c8ce);
 
 namespace {
 constexpr float PI = 3.14159265f;
@@ -861,14 +861,14 @@ void Panel::build()
     auto *hold = button(Button::SWITCH, FkProcessor::X_HOLD, "HOLD", AMBER, { 586, 800, 104, 58 });
     hold->sub = "DRONE";
     hold->use = 1.0f;
-    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", C_ICE, { 696, 800, 104, 58 });
+    auto *frz = button(Button::SWITCH, FkProcessor::X_FREEZE, "FREEZE", RED, { 696, 800, 104, 58 });
     frz->sub = "ENDLESS";
     frz->use = 0.6f;
     auto *dice = button(Button::ACTION, FkProcessor::X_HOLD, "DICE", RED, { 806, 800, 104, 58 });
     dice->sub = "SHIFT: DEEP";
     dice->use = 0.9f;
     dice->onPress = [this](const juce::ModifierKeys &m) { proc.dice(m.isShiftDown() || m.isPopupMenu()); touched(P_SEED); };
-    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", C_WHITE, { 916, 800, 104, 58 });
+    auto *init = button(Button::ACTION, FkProcessor::X_HOLD, "INIT", RED, { 916, 800, 104, 58 });
     init->sub = "FACTORY";
     init->use = 0.3f;
     init->onPress = [this](const juce::ModifierKeys &) { proc.factory(); touched(FkProcessor::X_ALGO); };
@@ -1025,8 +1025,6 @@ void Panel::paint(juce::Graphics &g)
         title("LFO " + juce::String(k + 1), 22.0f + (float)k * 389.0f + 20.0f, MOD_Y + 14.0f, 350.0f);
     g.setFont(F.heading(9.5f));
     g.setColour(Colour(0xff5c6066));
-    g.drawText(juce::String::fromUTF8("VST3  \xc2\xb7  AU  \xc2\xb7  LV2  \xc2\xb7  STANDALONE"), 44, 1030, 300, 14, juce::Justification::left);
-    g.drawText(juce::String::fromUTF8("THE FM-1 MOD FIKH-S, ITS OWN SOUND CORE"), 1100, 1030, 446, 14, juce::Justification::right);
 
     /* the top: the name in chrome, the line under it */
     {

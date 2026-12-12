@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Facelift, step 1: a smooth satin black panel with the lamp's soft sheen in the paint (no beam, no smudges over the panel), one light for everything that glows (red), a cleaner footer [minor]
 
 ## 0.7.9
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
