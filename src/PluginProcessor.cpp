@@ -233,6 +233,9 @@ void FkProcessor::prepareToPlay(double sampleRate, int)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void FkProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     if (m.isNoteOn()) engine.noteOn(m.getNoteNumber(), juce::jmax(1, (int)m.getVelocity()));
     else if (m.isNoteOff()) engine.noteOff(m.getNoteNumber());
     else if (m.isPitchWheel()) engine.bend((float)(m.getPitchWheelValue() - 8192) * (2.0f / 8192.0f));
@@ -446,6 +449,7 @@ static void stringToFloats(const juce::String &t, float *v, int n)
 void FkProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("lastSnap", lastSnap);
@@ -489,7 +493,9 @@ void FkProcessor::setStateInformation(const void *data, int size)
     }
     xml->deleteAllChildElementsWithTagName("SLOTS");
     xml->deleteAllChildElementsWithTagName("SNAPS");
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
     shownAlgo = algo();
 }
 
