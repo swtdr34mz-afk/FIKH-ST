@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 0.8.0
 - Facelift: the panel as black car paint with the studio mirrored in its clear coat, every knob with its own wear, the room's windows mirrored in the display glass (each display its own part), keys as 80s push lenses flush with the panel, very round, lettering printed black on them (PERFORM all yellow, VERB all red), as on the dashboard of a certain talking car (each with its own wear), larger and brighter names under the knobs and buttons, the VCA knobs centred in their bay, PHONE centred in the header, the name sits higher, a cleaner footer
