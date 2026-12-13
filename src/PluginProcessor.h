@@ -8,11 +8,14 @@
 #include <array>
 #include <atomic>
 #include "Engine.h"
+#include "SwtdMidiLearn.h"
 #include "SwtdRemote.h"
 
-class FkProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
+class FkProcessor : public juce::AudioProcessor, private juce::AsyncUpdater, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     FkProcessor();
     ~FkProcessor() override;
 
