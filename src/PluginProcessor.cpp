@@ -251,7 +251,6 @@ void FkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
 
     auto sendAll = [this]() {
         float p[FK_NP];
