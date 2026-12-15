@@ -1220,7 +1220,7 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setSize((int)std::lround(Panel::W * s), (int)std::lround(Panel::H * s));
     help.withManual(kManual, juce::String::fromUTF8("FIKH-ST"));
     addAndMakeVisible(help);
-    help.place(0.772f, 0.04f, 0.014f);
+    help.place(0.7898f, 0.0558f, 0.014f);   /* ? + Ko-fi level with PHONE, centred between PHONE and the logo */
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -1234,7 +1234,7 @@ FkEditor::~FkEditor() { FkProcessor::rememberScale(proc.uiScale.load()); }
 
 void FkEditor::resized()
 {
-    help.place(0.772f, 0.04f, 0.014f);
+    help.place(0.7898f, 0.0558f, 0.014f);   /* ? + Ko-fi level with PHONE, centred between PHONE and the logo */
     float s = (float)getWidth() / (float)Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed part's) */
     if (ready) proc.uiScale.store(s);
