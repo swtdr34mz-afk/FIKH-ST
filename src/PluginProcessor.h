@@ -4,6 +4,7 @@
  * own sound core), its controls as the host's parameters, each algorithm keeping its own knob positions (as on the
  * FM-1), eight snapshots, DICE and INIT, MIDI in. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
@@ -13,6 +14,9 @@
 
 class FkProcessor : public juce::AudioProcessor, private juce::AsyncUpdater, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
