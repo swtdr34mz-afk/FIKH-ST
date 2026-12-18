@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (FIKH-ST) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include "PluginEditor.h"
 #include <cmath>
 #include "SwtdFolder.h"
@@ -333,9 +334,9 @@ void FkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 void FkProcessor::setNorm(int i, float v)
 {
     auto *p = params[(size_t)i];
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
 }
 
 void FkProcessor::saveSlot(int a)
