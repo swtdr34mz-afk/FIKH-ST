@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (FIKH-ST) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "BinaryData.h"
 #include "Art.h"
@@ -77,8 +78,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     swtd::MidiLearn::showMenuFor(*this, panel.proc.param(param));   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;
 }
-void Control::begin() { panel.proc.param(param)->beginChangeGesture(); panel.touched(param); }
-void Control::end() { panel.proc.param(param)->endChangeGesture(); }
+void Control::begin() { swtd::gestureBegin(panel.proc.param(param)); panel.touched(param); }
+void Control::end() { swtd::gestureEnd(panel.proc.param(param)); }
 bool Control::changed()
 {
     float v = value();
@@ -182,7 +183,7 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 {
     if (wd.deltaY == 0) return;
     begin();
-    if (stepped) setValue(value() + (wd.deltaY > 0 ? 1.0f : -1.0f) / (float)(steps - 1));
+    if (stepped) setValue(value() + ((float) swtd::wheelSteps(this, wd)) / (float)(steps - 1));
     else setValue(value() + wd.deltaY * 0.05f);
     end();
 }
@@ -239,7 +240,7 @@ void Selector::mouseUp(const juce::MouseEvent &e)
 }
 void Selector::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
 {
-    if (wd.deltaY != 0) step(wd.deltaY > 0 ? 1 : -1);
+    if (wd.deltaY != 0) step(swtd::wheelSteps(this, wd));
 }
 void Selector::paint(juce::Graphics &g)
 {
@@ -486,7 +487,7 @@ void Display::mouseDown(const juce::MouseEvent &)
 void Display::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &wd)
 {
     if (wd.deltaY == 0) return;
-    int a = panel.proc.algo() + (wd.deltaY > 0 ? -1 : 1);
+    int a = panel.proc.algo() + ((-swtd::wheelSteps(this, wd)));
     panel.proc.selectAlgo((a + FK_NALGO) % FK_NALGO);
     panel.touched(FkProcessor::X_ALGO);
 }
