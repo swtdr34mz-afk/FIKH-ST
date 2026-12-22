@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->
+- Keys and small knobs no longer overlap: a click near the edge of a key (the banks, HOLD to INIT, the snapshots) or of a knob always hits the one under the mouse, not the one beside it <!-- no-announce -->
 
 ## 1.4
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
