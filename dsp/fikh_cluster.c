@@ -93,7 +93,7 @@ static void gen_sines(float *gl, float *gr, int n)
         }
         for (i = 0; i < n; i++) {
             float sum = 0.0f, prev = y[N - 1], m;
-            nz += (fk_rand11(&E.noise) - nz) * 0.003f;
+            nz += (fk_rand11(&E.noise) * FK_NZ - nz) * (0.003f / (float)FK_OS);
             for (k = 0; k < N; k++) {
                 m = 1.0f;
                 if (xm > 0.0f)
@@ -226,7 +226,7 @@ static void gen_disp(float *gl, float *gr, int n)
             }
             for (k = 0; k < 4; k++) {
                 y[k] = ny[k];
-                ys[k] += (ny[k] - ys[k]) * 0.3f;
+                ys[k] += (ny[k] - ys[k]) * FK_DISP_A;
             }
             o[i] = sum * 0.30f;
         }

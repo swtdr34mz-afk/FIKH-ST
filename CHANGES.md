@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Sound: the oscillator algorithms run oversampled - WARP, folding and FUSE saturation stay clean on high notes, no false tones beside the note (SHAPER PAIR, ZERO CARRIER and FOLD BASS gain the most). Sounds with strong cross modulation (WARP far out) move a little differently.
 
 ## 1.2
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->

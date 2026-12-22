@@ -103,12 +103,30 @@ static struct {
     float arch_env, arch_lp[2], arch_y1[2][6], arch_y2[2][6];   /* ARCHITECT */
     float ss_lfo[7];                     /* SUPERSAW */
     float dsp_z[2][12], dsp_a[12];       /* der DISPERSOR */
+    float hb1[2][24], hb2[2][64];        /* (VST) die Halbbandfilter der Generatoren */
 } E;
 
 static float fk_time_ms(float u);
 static float fk_atk_ms(float u);
 #include "fikh_params.c"
 #include "fikh_tables.c"
+/* (VST) die Oszillator-Generatoren (alle außer COMB SWARM, RADIO, WEATHER, ARCHITECT) rechnen FK_OS-fach: Falter,
+ * Kreuzmodulation und Sättigung machen Obertöne weit über 22 kHz, die sonst als falsche Töne zurückgespiegelt würden.
+ * Danach zwei Halbbandfilter hinunter auf FK_SR. Die Zeitkonstanten darin gelten für FK_GSR */
+#ifndef FK_OS
+#define FK_OS 2                          /* (4 misst sich kaum besser und kostet das Doppelte) */
+#endif
+#define FK_GSR (FK_SR * (float)FK_OS)
+#if FK_OS == 4
+#define FK_NZ 2.0f                       /* (langsames Rauschen: gleich stark trotz kleinerer Schritte) */
+#define FK_DISP_A 0.0853150f             /* 1 - 0,7^(1/4) */
+#elif FK_OS == 2
+#define FK_NZ 1.4142136f
+#define FK_DISP_A 0.1633400f
+#else
+#define FK_NZ 1.0f
+#define FK_DISP_A 0.3f
+#endif
 #include "fikh_gen.c"
 #include "fikh_cluster.c"
 #include "fikh_gen2.c"
@@ -274,6 +292,42 @@ static void seed_check(void)
     }
 }
 
+/* ein Halbbandfilter (Kaiser): 2n Werte -> n; h: die letzten Werte davor. Kurz (23) für die erste Stufe, lang (63) für
+ * die letzte: glatt bis 19 kHz, darüber über 80 dB weg */
+#define HB_L 63
+#define HB_S 23
+static float hb_l[HB_L], hb_s[HB_S];
+static void hb_make(float *h, int len, float beta)
+{
+    int i, m, c = len / 2;
+    float sum = 0.0f;
+    for (i = 0; i < len; i++) {
+        float x = (float)(i - c), r = x / (float)(c + 1), a = beta * fm_sqrtf(1.0f - r * r), t = 1.0f, w = 1.0f;
+        for (m = 1; m < 24; m++) {       /* die Besselfunktion I0 */
+            t *= (a * 0.5f / (float)m) * (a * 0.5f / (float)m);
+            w += t;
+        }
+        h[i] = i == c ? w * 0.5f : ((i - c) & 1) ? w * fm_sinf(FK_PI * 0.5f * (float)((i - c) & 3)) / (FK_PI * x) : 0.0f;
+        sum += h[i];
+    }
+    for (i = 0; i < len; i++)
+        h[i] /= sum;
+}
+static void hb_down(const float *h, int len, float *z, const float *x, float *y, int n)
+{
+    static float b[HB_L + FK_BLOCK_MAX * FK_OS];
+    int i, j, c = len / 2;
+    fk_copy(b, z, (unsigned)(len - 1) * sizeof(float));
+    fk_copy(b + len - 1, x, (unsigned)(2 * n) * sizeof(float));
+    for (i = 0; i < n; i++) {
+        const float *p = b + 2 * i + 1;
+        float s = h[c] * p[c];
+        for (j = (c & 1) ? 0 : 1; j < c; j += 2)
+            s += h[j] * (p[j] + p[len - 1 - j]);
+        y[i] = s;
+    }
+    fk_copy(z, b + 2 * n, (unsigned)(len - 1) * sizeof(float));
+}
 void fk_init(const fk_mem *m)
 {
     int i, c;
@@ -293,6 +347,8 @@ void fk_init(const fk_mem *m)
     for (i = 0; i <= (int)FK_SIN_N; i++)
         E.m.sn[i] = fm_sin_turns((float)i / (float)FK_SIN_N);
     wt_build(E.m.wt);
+    hb_make(hb_s, HB_S, 7.5f);
+    hb_make(hb_l, HB_L, 7.5f);
     proc_init();
     verb_init();
     E.algo_next = -1;
@@ -454,6 +510,57 @@ static void block_controls(int n)
     fk_zero(&E.cfg, sizeof E.cfg);
 }
 
+/* einer der überabgetasteten Generatoren; FUSE rechts (Sättigung) gleich hier mit, sonst im Prozessor */
+static void gen_os(float *l, float *r, int n)
+{
+    static float a[2][FK_BLOCK_MAX * FK_OS], b[FK_BLOCK_MAX * 2];
+    float *gl = a[0], *gr = a[1], *out[2];
+    int c, i, m = n * FK_OS;
+    out[0] = l;
+    out[1] = r;
+    switch (E.algo) {
+    case 0: gen_metal(gl, gr, m); break;
+    case 1: gen_shaper(gl, gr, m); break;
+    case 2: gen_sines(gl, gr, m); break;
+    case 3: gen_quad(gl, gr, m, WQ_QUAD); break;
+    case 4: gen_diatonic(gl, gr, m); break;
+    case 5: gen_chords(gl, gr, m); break;
+    case 6: gen_partials(gl, gr, m); break;
+    case 8: gen_grain(gl, gr, m); break;
+    case 9: gen_zero(gl, gr, m); break;
+    case 10: gen_disp(gl, gr, m); break;
+    case 11: gen_notch(gl, gr, m); break;
+    case 12: gen_swarm(gl, gr, m); break;
+    case 16: gen_fold(gl, gr, m); break;
+    case 17: gen_ssaw(gl, gr, m); break;
+    case 18: gen_quad(gl, gr, m, WQ_PM); break;
+    case 19: gen_quad(gl, gr, m, WQ_FOLD); break;
+    case 20: gen_freecl(gl, gr, m, 0); break;
+    default: gen_freecl(gl, gr, m, 1); break;
+    }
+    if (E.cfg.sat > 0.0f) {
+        float k = E.cfg.sat, satg = 1.0f + k * 6.0f, satn = 0.85f / fk_sat(satg * 0.5f) * 0.5f;
+        for (c = 0; c < 2; c++)
+            for (i = 0; i < m; i++) {
+                float v = fk_soft(a[c][i]);
+                a[c][i] = fk_lerp(v, fk_sat(v * satg) * satn, k);
+            }
+        E.cfg.sat = 0.0f;
+    }
+    for (c = 0; c < 2; c++) {
+#if FK_OS == 4
+        hb_down(hb_s, HB_S, E.hb1[c], a[c], b, n * 2);
+        hb_down(hb_l, HB_L, E.hb2[c], b, out[c], n);
+#elif FK_OS == 2
+        hb_down(hb_l, HB_L, E.hb2[c], a[c], out[c], n);
+        (void)b;
+#else
+        fk_copy(out[c], a[c], (unsigned)n * sizeof(float));
+        (void)b;
+#endif
+    }
+}
+
 static float gl[FK_BLOCK_MAX], gr[FK_BLOCK_MAX];   /* (VST: im Zustand, manche Generatoren lesen den letzten Block) */
 void fk_render(float *l, float *r, int n)
 {
@@ -542,28 +649,11 @@ void fk_render(float *l, float *r, int n)
     }
     block_controls(n);
     switch (E.algo) {
-    case 0: gen_metal(gl, gr, n); break;
-    case 1: gen_shaper(gl, gr, n); break;
-    case 2: gen_sines(gl, gr, n); break;
-    case 3: gen_quad(gl, gr, n, WQ_QUAD); break;
-    case 4: gen_diatonic(gl, gr, n); break;
-    case 5: gen_chords(gl, gr, n); break;
-    case 6: gen_partials(gl, gr, n); break;
     case 7: gen_combs(gl, gr, n); break;
-    case 8: gen_grain(gl, gr, n); break;
-    case 9: gen_zero(gl, gr, n); break;
-    case 10: gen_disp(gl, gr, n); break;
-    case 11: gen_notch(gl, gr, n); break;
-    case 12: gen_swarm(gl, gr, n); break;
     case 13: gen_radio(gl, gr, n); break;
     case 14: gen_weather(gl, gr, n); break;
     case 15: gen_arch(gl, gr, n); break;
-    case 16: gen_fold(gl, gr, n); break;
-    case 17: gen_ssaw(gl, gr, n); break;
-    case 18: gen_quad(gl, gr, n, WQ_PM); break;
-    case 19: gen_quad(gl, gr, n, WQ_FOLD); break;
-    case 20: gen_freecl(gl, gr, n, 0); break;
-    default: gen_freecl(gl, gr, n, 1); break;
+    default: gen_os(gl, gr, n); break;
     }
     if (E.sd_dir || E.sd_g < 1.0f) {     /* der neue Wurf: der Generator aus- und wieder eingeblendet */
         float g = E.sd_g;

@@ -47,7 +47,7 @@ static void gen_notch(float *gl, float *gr, int n)
     int c, i, k;
     static const float NR[4] = {1.5f, 2.5f, 3.6f, 5.2f};
     for (k = 0; k < 4; k++)
-        fk_svf_set(&nc[k], E.f0 * NR[k] * (1.0f + 0.25f * E.r_off2[k]) * fm_exp2f(E.v.morph * 3.5f - 1.2f), 0.3f);
+        fk_svf_set_r(&nc[k], E.f0 * NR[k] * (1.0f + 0.25f * E.r_off2[k]) * fm_exp2f(E.v.morph * 3.5f - 1.2f), 0.3f, FK_GSR);
     for (c = 0; c < 2; c++) {
         float *o = c ? gr : gl, da = osc_inc(c, 0, 0.0f), db = osc_inc(c, 1, E.v.span * 12.0f + 0.03f * (float)c);
         float pa = E.ph[c][0], pb = E.ph[c][1], yb = E.fb[c][1], nz = E.nz[c];
@@ -60,7 +60,7 @@ static void gen_notch(float *gl, float *gr, int n)
             yb = b;
             x = (a + 0.7f * b) * drv;
             if (u < 0.0f) {                     /* verrauscht: das Rauschen moduliert den Treiber */
-                nz += (fk_rand11(&E.noise) - nz) * 0.05f;
+                nz += (fk_rand11(&E.noise) * FK_NZ - nz) * (0.05f / (float)FK_OS);
                 x *= 1.0f + nz * -u * 1.5f;
                 x = fk_sat(x);
             } else {
@@ -401,7 +401,7 @@ static void gen_ssaw(float *gl, float *gr, int n)
     int c, i, k, N = E.eco ? 5 : 7, k0 = E.eco ? 1 : 0;
     for (k = 0; k < 7; k++) {
         lv[k] = k == 3 ? 1.0f : side;
-        E.ss_lfo[k] = ph_step(E.ss_lfo[k], (0.11f + 0.07f * (float)k) * (float)n / FK_SR);
+        E.ss_lfo[k] = ph_step(E.ss_lfo[k], (0.11f + 0.07f * (float)k) * (float)n / FK_GSR);
         pw[k] = 0.5f + 0.38f * fk_sin(E.ss_lfo[k]);
     }
     for (c = 0; c < 2; c++) {

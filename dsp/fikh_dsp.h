@@ -107,9 +107,9 @@ static inline float fk_vosc(float ph, float dt, float m)
 /* das Zustandsvariablen-Filter (Zavalishins TPT-Form): Tief-, Band-, Hochpass auf einmal */
 typedef struct { float ic1, ic2; } fk_svf;
 typedef struct { float g, k, a1, a2, a3; } fk_svf_c;
-static inline void fk_svf_set(fk_svf_c *c, float hz, float res)
+static inline void fk_svf_set_r(fk_svf_c *c, float hz, float res, float rate)   /* (rate: die Rate, mit der es läuft) */
 {
-    float w = fk_clamp(hz, 15.0f, 19000.0f) * (FK_PI / FK_SR), g;
+    float w = fk_clamp(hz, 15.0f, 19000.0f) * (FK_PI / rate), g;
     /* tan(w) für w bis ~1.35: eine Näherung, genau genug (Padé) */
     float w2 = w * w;
     g = w * (1.0f + w2 * (-0.1111111f + w2 * 0.0009524f)) / (1.0f + w2 * (-0.4444444f + w2 * 0.0158730f));
@@ -121,6 +121,7 @@ static inline void fk_svf_set(fk_svf_c *c, float hz, float res)
     c->a2 = g * c->a1;
     c->a3 = g * c->a2;
 }
+static inline void fk_svf_set(fk_svf_c *c, float hz, float res) { fk_svf_set_r(c, hz, res, FK_SR); }
 static inline void fk_svf_run(fk_svf *s, const fk_svf_c *c, float v0, float *lp, float *bp, float *hp)
 {
     float v3 = v0 - s->ic2, v1 = c->a1 * s->ic1 + c->a2 * v3, v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
