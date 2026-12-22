@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
+- Fix: a knob turned with the mouse wheel just before the window closes no longer loses its automation in the DAW <!-- no-announce -->
 
 ## 1.3
 - Sound: the oscillator algorithms run oversampled - WARP, folding and FUSE saturation stay clean on high notes, no false tones beside the note (SHAPER PAIR, ZERO CARRIER and FOLD BASS gain the most). Sounds with strong cross modulation (WARP far out) move a little differently. <!-- no-announce -->
