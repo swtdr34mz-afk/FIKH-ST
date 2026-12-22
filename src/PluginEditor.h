@@ -66,6 +66,8 @@ public:
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     float diameter() const;
+    /* (the knob itself and 8 px round it: the rows stand 70 apart, the room for the shadow is wider than that) */
+    bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({ (float)x, (float)y }) <= diameter() * 0.5f + 8.0f; }
     juce::Point<float> centre() const { return getBounds().getCentre().toFloat(); }
     Size size;
     float use = 0.3f;                        /* how much it gets turned (its wear) */
@@ -81,6 +83,7 @@ class Selector : public Knob
 {
 public:
     explicit Selector(Panel &p);
+    bool hitTest(int, int) override { return true; }   /* (the numbers round it can be clicked) */
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
