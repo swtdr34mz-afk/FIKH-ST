@@ -1203,13 +1203,13 @@ FkEditor::FkEditor(FkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     Fonts::printScale = 1.3f;            /* (the desktop panel's print larger: readable on a 1080p screen, the window at ~69 %) */
     Fonts::headingScale = 1.3f;
-    /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
+    /* (never set: 70 % of the screen at most - a DAW puts its own frame round it - and never over the panel's own size) */
     float s = proc.uiScale.load();
     if (s <= 0.0f) {
         auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
             area = d->userArea;
-        s = juce::jmin((float)(area.getWidth() - 40) / (float)Panel::W, (float)(area.getHeight() - 90) / (float)Panel::H, 1.0f);
+        s = juce::jmin(0.7f * (float)area.getWidth() / (float)Panel::W, 0.7f * (float)area.getHeight() / (float)Panel::H, 1.0f);
     }
     s = juce::jlimit(0.4f, 1.5f, s);
     addAndMakeVisible(panel);

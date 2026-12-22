@@ -107,6 +107,8 @@ public:
     juce::String sub;                        /* small print under the label */
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
+    /* (a click counts on the key itself, not on the room for its shadow: that lies over the next key) */
+    bool hitTest(int x, int y) override { return getLocalBounds().reduced((int)PAD - 2).contains(x, y); }
     bool isLit() const;
     Kind kind;
     juce::Colour lamp;
