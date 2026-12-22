@@ -27,7 +27,7 @@ static inline float scan_bell(float x, float c, float s)
 static inline float osc_inc(int c, int i, float semi)
 {
     float f = E.f0 * fm_exp2f((semi + E.dr[c][i] * 0.01f) * (1.0f / 12.0f));
-    return fk_clamp(f * (1.0f / FK_SR), 0.0f, 0.45f);
+    return fk_clamp(f * (1.0f / FK_GSR), 0.0f, 0.45f);
 }
 
 /* ---- 1 METAL PAIR: zwei analoge Oszillatoren; WARP links exponentielle FM, rechts Ringmodulation;
@@ -187,7 +187,7 @@ static void gen_partials(float *gl, float *gr, int n)
         float *o = c ? gr : gl, d[8], p[8], y[8];
         float df = fm_exp2f(E.dr[c][0] * (0.01f / 12.0f));
         for (k = 0; k < N; k++) {
-            d[k] = fk_clamp(E.f0 * ratio[k] * df * fm_exp2f(E.dr[c][k] * (0.004f / 12.0f)) * (1.0f / FK_SR), 0.0f, 0.45f);
+            d[k] = fk_clamp(E.f0 * ratio[k] * df * fm_exp2f(E.dr[c][k] * (0.004f / 12.0f)) * (1.0f / FK_GSR), 0.0f, 0.45f);
             p[k] = E.ph[c][k];
             y[k] = E.fb[c][k];
         }

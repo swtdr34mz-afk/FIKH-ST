@@ -77,6 +77,47 @@ static void stats(const std::vector<float> &L, const std::vector<float> &R, doub
 int main()
 {
     std::filesystem::create_directories("tests/out");
+    std::printf("no aliasing (a high note, all oscillators on it: the energy off its harmonics)\n");
+    for (int a : {1, 9, 16}) {                    /* SHAPER PAIR, ZERO CARRIER, FOLD BASS */
+        FikhEngine e;
+        float p[FK_NP];
+        defaults(a, p);
+        p[P_MIX] = p[P_VMIX] = p[P_DRIFT] = 0.0f;
+        p[P_FIELD] = p[P_SPAN] = p[P_FUSE] = p[P_WARP] = 0.5f;
+        p[P_MORPH] = 0.6f;
+        e.setSampleRate(44100.0);
+        e.params(p); e.algo(a); e.hold(true); e.noteOn(79, 100);
+        const int N = 32768, S = 44100;
+        std::vector<float> L((size_t)(N + S)), R((size_t)(N + S));
+        for (int i = 0; i < N + S; i += 128) e.render(L.data() + i, R.data() + i, std::min(128, N + S - i));
+        /* (20 to 22 kHz, where the half-band filter's slope lies, does not count: notches there) */
+        for (double hz : {19700.0, 20700.0, 21500.0, 22050.0}) {
+            const float c = (float)(-2.0 * std::cos(6.283185307179586 * hz / 44100.0));
+            for (size_t i = L.size() - 1; i >= 2; i--) L[i] += c * L[i - 1] + L[i - 2];
+        }
+        /* take the harmonics (of the note and its octave below, up to 20 kHz) out, one by one; what is left is aliasing */
+        const double f0 = 440.0 * std::pow(2.0, (79 - 69) / 12.0) * 0.5;
+        std::vector<double> x((size_t)N);
+        double all = 0, rest = 0, sw = 0;
+        for (int i = 0; i < N; i++) {
+            double t = 6.283185307179586 * i / N, w = 0.35875 - 0.48829 * std::cos(t) + 0.14128 * std::cos(2 * t) - 0.01168 * std::cos(3 * t);
+            x[(size_t)i] = L[(size_t)(S + i)] * w; all += x[(size_t)i] * x[(size_t)i]; sw += w;
+        }
+        for (int h = 1; h * f0 < 22050.0; h++) {
+            double re = 0, im = 0, om = 6.283185307179586 * h * f0 / 44100.0;
+            for (int i = 0; i < N; i++) { re += x[(size_t)i] * std::cos(om * i); im += x[(size_t)i] * std::sin(om * i); }
+            re *= 2.0 / sw; im *= 2.0 / sw;
+            for (int i = 0; i < N; i++) {
+                double t = 6.283185307179586 * i / N, w = 0.35875 - 0.48829 * std::cos(t) + 0.14128 * std::cos(2 * t) - 0.01168 * std::cos(3 * t);
+                x[(size_t)i] -= w * (re * std::cos(om * i) + im * std::sin(om * i));
+            }
+        }
+        for (double v : x) rest += v * v;
+        char t[120];
+        std::snprintf(t, sizeof t, "%s: %.1f dB", FK_ALGOS[a].name, 10.0 * std::log10(rest / all));
+        /* (naive: -37, -26 and -25 dB; FOLD BASS, the brightest, keeps a little above 17 kHz) */
+        check(rest < all * (a == 16 ? 4e-4 : 1e-4), t);
+    }
     std::printf("every algorithm, a held note (2 s at 48 kHz)\n");
     for (int a = 0; a < FK_NALGO; a++) {
         FikhEngine e;
