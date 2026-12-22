@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.3
 - Sound: the oscillator algorithms run oversampled - WARP, folding and FUSE saturation stay clean on high notes, no false tones beside the note (SHAPER PAIR, ZERO CARRIER and FOLD BASS gain the most). Sounds with strong cross modulation (WARP far out) move a little differently. <!-- no-announce -->
 
 ## 1.2
