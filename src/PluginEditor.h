@@ -224,12 +224,30 @@ private:
     Panel &panel;
 };
 
+/* a picture over the whole component, kept at the window's size: a repaint only copies its spot */
+inline void paintFitted(juce::Graphics &g, juce::Component &c, const juce::Image &img, juce::Image &fit, swtd::Settle &settle)
+{
+    if (!img.isValid()) return;
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const int w = juce::jmax(1, (int)std::ceil((float)c.getWidth() * sc)), h = juce::jmax(1, (int)std::ceil((float)c.getHeight() * sc));
+    if (sc > 2.5f) { g.drawImage(img, c.getLocalBounds().toFloat()); return; }
+    if (settle.due(fit.isNull(), (float)fit.getWidth(), (float)w, [&c] { c.repaint(); })) {
+        fit = swtd::picture(juce::Image::ARGB, w, h, true);
+        juce::Graphics q(fit);
+        q.addTransform(juce::AffineTransform::scale(sc));
+        q.drawImage(img, c.getLocalBounds().toFloat());
+    }
+    const float k = (float)c.getWidth() * sc / (float)w;
+    g.drawImageTransformed(fit, juce::AffineTransform::scale(fit.getWidth() == w ? 1.0f / sc : k * (float)w / (float)fit.getWidth() / sc));
+}
+
 class Light : public juce::Component
 {
 public:
     Light() { setInterceptsMouseClicks(false, false); }
-    void paint(juce::Graphics &g) override { if (img.isValid()) g.drawImage(img, getLocalBounds().toFloat()); }
-    juce::Image img;
+    void paint(juce::Graphics &g) override { paintFitted(g, *this, img, fit, settle); }
+    juce::Image img, fit;
+    swtd::Settle settle;
 };
 
 class Grime : public juce::Component
@@ -237,7 +255,8 @@ class Grime : public juce::Component
 public:
     Grime() { setInterceptsMouseClicks(false, false); }
     void paint(juce::Graphics &) override;
-    juce::Image img;
+    juce::Image img, fit;
+    swtd::Settle settle;
 };
 
 class Panel : public juce::Component, private juce::Timer
@@ -246,6 +265,10 @@ public:
     std::unique_ptr<juce::Component> phone;   /* PHONE: the phone remote's QR code */
     explicit Panel(FkProcessor &p);
     void paint(juce::Graphics &) override;
+    void paintAll(juce::Graphics &);
+    juce::Image kept;                        /* the panel's picture, and what it was made for */
+    float keptScale = 0, keptWant = 0;
+    juce::uint32 keptSince = 0;
     void touched(int param);
     void tick(float dt);                     /* one frame: the scanner, the meters, the lamps (the timer; the render tool) */
     FkProcessor &proc;

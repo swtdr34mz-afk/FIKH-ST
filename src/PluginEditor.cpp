@@ -823,7 +823,7 @@ void Meters::paint(juce::Graphics &g)
 
 void Grime::paint(juce::Graphics &g)
 {
-    if (img.isValid()) g.drawImage(img, getLocalBounds().toFloat());
+    paintFitted(g, *this, img, fit, settle);
 }
 
 /* ------------------------------------------------------------------------------------ panel --- */
@@ -1062,7 +1062,32 @@ void Panel::paintKnobs(juce::Graphics &g)
     }
 }
 
+/* the panel's picture, kept at the window's size: a repaint only copies its spot. Only stretched while the size is still
+ * changing (the window dragged, a section coming up) */
 void Panel::paint(juce::Graphics &g)
+{
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const bool big = sc > 2.5f;                         /* (a section under the zoom on a dense screen: too large to keep) */
+    const auto now = juce::Time::getMillisecondCounter();
+    if (std::abs(sc - keptWant) > 0.0005f) { keptWant = sc; keptSince = now; }
+    if (!big && (kept.isNull() || std::abs(sc - keptScale) > 0.0005f)) {
+        if (!kept.isNull() && now - keptSince < 200) {
+            g.drawImageTransformed(kept, juce::AffineTransform::scale(1.0f / keptScale));
+            juce::Component::SafePointer<Panel> self(this);
+            juce::Timer::callAfterDelay(220, [self] { if (self != nullptr) self->repaint(); });
+            return;
+        }
+        kept = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)getHeight() * sc)), true);
+        keptScale = sc;
+        juce::Graphics q(kept);
+        q.addTransform(juce::AffineTransform::scale(sc));
+        paintAll(q);
+    }
+    if (big) { paintAll(g); return; }
+    g.drawImageTransformed(kept, juce::AffineTransform::scale(1.0f / sc));
+}
+
+void Panel::paintAll(juce::Graphics &g)
 {
     auto &F = Fonts::get();
     g.drawImage(face, getLocalBounds().toFloat());

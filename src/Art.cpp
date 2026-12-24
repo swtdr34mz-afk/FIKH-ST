@@ -411,7 +411,7 @@ static const Image &roomReflection()
                 v[(size_t)(j * W + i)] = a / 5.0f;
             }
     }
-    roomCache = new swtd::picture(Image::ARGB, W, H, true);
+    roomCache = new Image(swtd::picture(Image::ARGB, W, H, true));
     Image::BitmapData bd(*roomCache, Image::BitmapData::writeOnly);
     for (int j = 0; j < H; j++)
         for (int i = 0; i < W; i++)
