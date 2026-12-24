@@ -7,6 +7,7 @@
 #include "Art.h"
 #include "Render3D.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace fk_ui;
 using juce::Colour;
@@ -293,6 +294,12 @@ bool Button::isLit() const
     }
 }
 
+juce::String Button::look() const
+{
+    const bool on = blink && blink() ? (panel.frame / 8) % 2 == 0 : isLit();
+    return (on ? "1" : "0") + (kind == CYCLE ? panel.proc.param(param)->getCurrentValueAsText() : juce::String());
+}
+
 void Button::mouseDown(const juce::MouseEvent &e)
 {
     if (kind == ACTION) {
@@ -371,7 +378,7 @@ static void dotMatrix(juce::Graphics &g, juce::Rectangle<float> area, float pitc
     const float ox = area.getX() + (area.getWidth() - (float)cols * pitch) * 0.5f, oy = area.getY() + (area.getHeight() - (float)rows * pitch) * 0.5f;
     const float span = pitch * 3.0f;
     if (!grid.isValid() || grid.getWidth() != (int)(area.getWidth() * 2.0f)) {
-        grid = juce::Image(juce::Image::ARGB, (int)(area.getWidth() * 2.0f), (int)(area.getHeight() * 2.0f), true);
+        grid = swtd::picture(juce::Image::ARGB, (int)(area.getWidth() * 2.0f), (int)(area.getHeight() * 2.0f), true);
         juce::Graphics gg(grid);
         gg.addTransform(juce::AffineTransform::scale(2.0f));
         auto off = fk_3d::ledDot(pitch, false, col, 2.0f);
@@ -383,7 +390,7 @@ static void dotMatrix(juce::Graphics &g, juce::Rectangle<float> area, float pitc
     }
     g.setOpacity(1.0f);
     g.drawImage(grid, area);
-    juce::Image mask(juce::Image::ARGB, cols, rows, true);
+    juce::Image mask = swtd::picture(juce::Image::ARGB, cols, rows, true);
     {
         juce::Graphics mg(mask);
         mg.addTransform(juce::AffineTransform::translation(-ox, -oy).scaled(1.0f / pitch));
@@ -524,13 +531,15 @@ void Scanner::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
     /* the housing: a chrome frame, a black box, the lens over the lamps */
-    fk_art::chromeFrame(g, r, 12.0f, 5.0f);
     auto in = r.reduced(6.0f);
-    g.setColour(Colour(0xff050101)); g.fillRoundedRectangle(in, 7.0f);
+    housing.draw(g, r, [&](juce::Graphics &q) {
+        fk_art::chromeFrame(q, r, 12.0f, 5.0f);
+        q.setColour(Colour(0xff050101)); q.fillRoundedRectangle(in, 7.0f);
+    });
     const float gap = 4.0f, lw = (in.getWidth() - 16.0f - gap * (float)(n - 1)) / (float)n;
     juce::Graphics::ScopedSaveState ss(g);
-    juce::Path lens; lens.addRoundedRectangle(in, 7.0f);
-    g.reduceClipRegion(lens);
+    juce::Path lensShape; lensShape.addRoundedRectangle(in, 7.0f);
+    g.reduceClipRegion(lensShape);
     /* the reflectors: each lamp in its own cell, a little silver dish lit by its bulb */
     for (int i = 0; i < n; i++) {
         juce::Rectangle<float> l(in.getX() + 8.0f + (float)i * (lw + gap), in.getY() + 7.0f, lw, in.getHeight() - 14.0f);
@@ -552,18 +561,21 @@ void Scanner::paint(juce::Graphics &g)
         juce::ColourGradient bl(Panel::RED.withAlpha(0.45f * v), cx, in.getCentreY(), Panel::RED.withAlpha(0.0f), cx + lw * 1.6f, in.getCentreY(), true);
         g.setGradientFill(bl); g.fillRect(juce::Rectangle<float>(cx - lw * 1.6f, in.getY(), lw * 3.2f, in.getHeight()));
     }
-    /* the lens: tinted, ribbed (a fresnel), curved: its highlight along the top */
-    g.setColour(Colour(0x30200000)); g.fillRect(in);
-    for (float x = in.getX() + 1.0f; x < in.getRight(); x += 2.6f) {
-        g.setColour(Colour(0x12ffffff)); g.fillRect(x, in.getY(), 0.7f, in.getHeight());
-        g.setColour(Colour(0x22000000)); g.fillRect(x + 1.2f, in.getY(), 0.9f, in.getHeight());
-    }
-    juce::ColourGradient top(Colour(0x40ffffff), 0, in.getY() + 2.0f, Colour(0x00ffffff), 0, in.getY() + in.getHeight() * 0.42f, false);
-    g.setGradientFill(top); g.fillRect(in.withHeight(in.getHeight() * 0.42f));
-    juce::ColourGradient bot(Colour(0x00000000), 0, in.getCentreY(), Colour(0x90000000), 0, in.getBottom(), false);
-    g.setGradientFill(bot); g.fillRect(in.withTrimmedTop(in.getHeight() * 0.5f));
-    g.setColour(Colour(0x55ffffff)); g.drawHorizontalLine((int)in.getY() + 2, in.getX() + 8.0f, in.getRight() - 8.0f);
-    fk_art::dustSpecks(g, in.reduced(4.0f), 7, 0x5CA7u);
+    lens.draw(g, r, [&](juce::Graphics &q) {
+        q.reduceClipRegion(lensShape);
+        /* the lens: tinted, ribbed (a fresnel), curved: its highlight along the top */
+        q.setColour(Colour(0x30200000)); q.fillRect(in);
+        for (float x = in.getX() + 1.0f; x < in.getRight(); x += 2.6f) {
+            q.setColour(Colour(0x12ffffff)); q.fillRect(x, in.getY(), 0.7f, in.getHeight());
+            q.setColour(Colour(0x22000000)); q.fillRect(x + 1.2f, in.getY(), 0.9f, in.getHeight());
+        }
+        juce::ColourGradient top(Colour(0x40ffffff), 0, in.getY() + 2.0f, Colour(0x00ffffff), 0, in.getY() + in.getHeight() * 0.42f, false);
+        q.setGradientFill(top); q.fillRect(in.withHeight(in.getHeight() * 0.42f));
+        juce::ColourGradient bot(Colour(0x00000000), 0, in.getCentreY(), Colour(0x90000000), 0, in.getBottom(), false);
+        q.setGradientFill(bot); q.fillRect(in.withTrimmedTop(in.getHeight() * 0.5f));
+        q.setColour(Colour(0x55ffffff)); q.drawHorizontalLine((int)in.getY() + 2, in.getX() + 8.0f, in.getRight() - 8.0f);
+        fk_art::dustSpecks(q, in.reduced(4.0f), 7, 0x5CA7u);
+    });
 }
 
 /* ---------------------------------------------------------------------------------- windows --- */
@@ -641,6 +653,14 @@ static float shapeAt(int shape, float p)
     case 5: { static const float v[] = { 0.6f, -0.3f, 0.9f, -0.8f, 0.1f, 0.5f, -0.6f, 0.3f }; return v[(int)(p * 8.0f) & 7]; }
     default: { float x = p * 4.0f; return 0.7f * std::sin(x * 2.1f) * std::cos(x * 0.7f + 1.0f); }
     }
+}
+
+juce::String LfoView::look() const
+{
+    auto &P = panel.proc;
+    auto at = [&](int what) { return P.norm(FkProcessor::lfoParam(lfo, what)); };
+    return juce::String((int)std::lround(P.lfoNow[lfo].load() * 40.0f)) + "|" + juce::String(at(FkProcessor::L_SHAPE), 3) + "|" + juce::String(at(FkProcessor::L_DEST), 4)
+           + (std::abs(at(FkProcessor::L_DEPTH) * 2.0f - 1.0f) > 0.01f ? "|1" : "|0");
 }
 
 void LfoView::paint(juce::Graphics &g)
@@ -803,7 +823,7 @@ void Meters::paint(juce::Graphics &g)
 
 void Grime::paint(juce::Graphics &g)
 {
-    if (img.isValid()) g.drawImage(img, getLocalBounds().toFloat());
+    paintFitted(g, *this, img, fit, settle);
 }
 
 /* ------------------------------------------------------------------------------------ panel --- */
@@ -817,7 +837,7 @@ Panel::Panel(FkProcessor &p) : proc(p)
     addAndMakeVisible(*phone);
     face = fk_art::lacquer(W, H);
     console = fk_art::dashboard(1556, 306);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     std::vector<fk_art::UseSpot> spots;
     for (auto *k : knobs) spots.push_back({ k->centre(), k->diameter() * 0.5f, k->use, false });
     grime.img = fk_art::grime(W, H, 1.5f, 0x5EED5u, spots);
@@ -1042,7 +1062,32 @@ void Panel::paintKnobs(juce::Graphics &g)
     }
 }
 
+/* the panel's picture, kept at the window's size: a repaint only copies its spot. Only stretched while the size is still
+ * changing (the window dragged, a section coming up) */
 void Panel::paint(juce::Graphics &g)
+{
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const bool big = sc > 2.5f;                         /* (a section under the zoom on a dense screen: too large to keep) */
+    const auto now = juce::Time::getMillisecondCounter();
+    if (std::abs(sc - keptWant) > 0.0005f) { keptWant = sc; keptSince = now; }
+    if (!big && (kept.isNull() || std::abs(sc - keptScale) > 0.0005f)) {
+        if (!kept.isNull() && now - keptSince < 200) {
+            g.drawImageTransformed(kept, juce::AffineTransform::scale(1.0f / keptScale));
+            juce::Component::SafePointer<Panel> self(this);
+            juce::Timer::callAfterDelay(220, [self] { if (self != nullptr) self->repaint(); });
+            return;
+        }
+        kept = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)getHeight() * sc)), true);
+        keptScale = sc;
+        juce::Graphics q(kept);
+        q.addTransform(juce::AffineTransform::scale(sc));
+        paintAll(q);
+    }
+    if (big) { paintAll(g); return; }
+    g.drawImageTransformed(kept, juce::AffineTransform::scale(1.0f / sc));
+}
+
+void Panel::paintAll(juce::Graphics &g)
 {
     auto &F = Fonts::get();
     g.drawImage(face, getLocalBounds().toFloat());
@@ -1182,20 +1227,35 @@ void Panel::tick(float dt)
     meters.r = std::max(mr, meters.r * std::exp(-dt * 6.0f));
     if (proc.clip.exchange(0)) meters.clipHold = 1.2f;
     meters.clipHold = std::max(0.0f, meters.clipHold - dt);
-    meters.repaint();
+    /* everything else only when it would look different */
+    auto news = [this](int i, const juce::String &now) { while (seen.size() <= i) seen.add({}); if (seen[i] == now) return false; seen.set(i, now); return true; };
+    auto lamps = [](float x) { return juce::String(x > 1e-5f ? (int)std::floor((20.0f * std::log10(x) + 42.0f) * 0.5f) : -99); };
+    if (news(0, lamps(meters.l) + "|" + lamps(meters.r) + (meters.clipHold > 0.0f ? "c" : ""))) meters.repaint();
+    const int algo = proc.algo();
     for (auto &c : controls) {
         auto *b = dynamic_cast<Button *>(c.get());
-        bool toggleish = dynamic_cast<Selector *>(c.get()) != nullptr;
-        bool modded = c->param < FK_NP && std::abs(proc.modNow[c->param].load()) > 0.001f;
-        if (c->changed() || toggleish || modded || modWas[(size_t)std::min(c->param, (int)FK_NP)]
-            || (b && (b->blink || b->lit || b->kind == Button::RADIO || b->kind == Button::CYCLE))) c->repaint();
+        auto *sel = dynamic_cast<Selector *>(c.get());
+        const int p = std::min(c->param, (int)FK_NP);
+        const float m = c->param < FK_NP ? proc.modNow[c->param].load() : 0.0f;
+        bool again = c->changed() || (!b && std::abs(m - modSeen[p]) > 0.002f);
+        if (sel && sel->shown != algo) { sel->shown = algo; again = true; }
+        if (b) if (auto l = b->look(); l != b->shown) { b->shown = l; again = true; }
+        if (again) c->repaint();
     }
-    for (int i = 0; i < FK_NP; i++) modWas[(size_t)i] = std::abs(proc.modNow[i].load()) > 0.001f;
-    for (auto &v : lfoViews) v->repaint();
-    seedWin.repaint();
-    scanWin.repaint();
-    procLamps.repaint();
-    display.repaint();
+    for (int i = 0; i < FK_NP; i++) { const float m = proc.modNow[i].load(); if (std::abs(m - modSeen[i]) > 0.002f) modSeen[i] = m; }
+    int k = 1;
+    for (auto &v : lfoViews) if (news(k++, v->look())) v->repaint();
+    if (news(k++, juce::String((int)std::lround(proc.norm(P_SEED) * 127.0f)))) seedWin.repaint();
+    const bool heard = lv * 3.0f > 0.02f;
+    if (news(k++, heard ? "1" : "0") || heard) scanWin.repaint();
+    if (news(k++, juce::String(algo))) procLamps.repaint();
+    const bool touch = lastTouched >= 0 && juce::Time::getMillisecondCounter() - touchedAt < 1600u;
+    float most = 0.0f;
+    for (int i = 0; i < FkProcessor::SCOPE; i += 7) most = std::max(most, std::abs(proc.scope[i]));
+    const bool moves = most > 0.004f;                                              /* (less than a dot of the trace) */
+    juce::String text = juce::String(algo) + "|" + juce::String(proc.note.load()) + (proc.norm(FkProcessor::X_HOLD) > 0.5f ? "h" : "") + (proc.norm(FkProcessor::X_FREEZE) > 0.5f ? "f" : "") + (moves ? "m" : "");
+    if (touch) text << "|" << lastTouched << "|" << proc.paramText(lastTouched);
+    if (news(k++, text) || moves) display.repaint();
 }
 
 /* ----------------------------------------------------------------------------------- editor --- */

@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 #include <functional>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -297,7 +298,7 @@ Image toggle(int pos, int w, int h, float scale)
     long key = 1000000L + pos * 100000L + w * 300L + h;
     if (auto *im = cached(key)) return *im;
     const int W = (int)((float)w * scale), H = (int)((float)h * scale);
-    Image img(Image::ARGB, W, H, true);
+    Image img = swtd::picture(Image::ARGB, W, H, true);
     ToggleScene s;
     s.k = 1.6f;
     const float tilt = 0.62f, L = 27.0f;
@@ -364,7 +365,7 @@ Image button(float w, float h, Colour lamp, bool lit, float scale)
     if (auto *im = cached(key)) return *im;
     const float pad = 12.0f;
     const int W = (int)((w + 2 * pad) * scale), H = (int)((h + 2 * pad) * scale);
-    Image img(Image::ARGB, W, H, true);
+    Image img = swtd::picture(Image::ARGB, W, H, true);
     const float hw = w * 0.5f, hh = h * 0.5f;
     const float rCap = 3.5f, bevel = 2.4f, capH = 3.2f, gap = 1.6f, bez = 3.6f;
     auto rbox = [](float x, float y, float bx, float by, float r) {
@@ -473,7 +474,7 @@ Image knob(float d, float scale)
     s.R = d * 0.5f;
     const float size = d + 30.0f;
     const int W = (int)std::lround(size * scale);
-    Image img(Image::ARGB, W, W, true);
+    Image img = swtd::picture(Image::ARGB, W, W, true);
     const V rd = norm({ 0.0f, 0.10f, -1.0f });
     const float Z0 = d * 1.2f;
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
@@ -528,7 +529,7 @@ Image ledDot(float pitch, bool lit, Colour col, float scale)
     if (auto *im = cached(key)) return *im;
     const float span = pitch * 3.0f;                                    /* (with room for the bloom) */
     const int S = std::max(3, (int)std::lround(span * scale));
-    Image img(Image::ARGB, S, S, true);
+    Image img = swtd::picture(Image::ARGB, S, S, true);
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     const float r = pitch * 0.40f, c0 = span * 0.5f;
     const float cr = col.getFloatRed(), cg = col.getFloatGreen(), cb = col.getFloatBlue();

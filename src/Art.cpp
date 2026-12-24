@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 #include <thread>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -52,7 +53,7 @@ static float peel(float x, float y)
 
 Image lacquer(int w, int h)
 {
-    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    Image img = swtd::picture(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
     const int W = img.getWidth(), H = img.getHeight();
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     const float aspect = (float)w / (float)h;
@@ -100,7 +101,7 @@ Image lacquer(int w, int h)
 /* the dashboard: matte black plastic with a fine stipple (as moulded), a soft light from above */
 Image dashboard(int w, int h)
 {
-    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    Image img = swtd::picture(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
     const int W = img.getWidth(), H = img.getHeight();
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     Rng rng(0xDA5Bu);
@@ -123,7 +124,7 @@ Image dashboard(int w, int h)
    face the lamp (upper left), a little crease at the bottom; laid over the console */
 Image dent(float w, float h)
 {
-    Image img(Image::ARGB, (int)(w * SCALE), (int)(h * SCALE), true);
+    Image img = swtd::picture(Image::ARGB, (int)(w * SCALE), (int)(h * SCALE), true);
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     const int W = img.getWidth(), H = img.getHeight();
     auto hgt = [&](float x, float y) {
@@ -172,7 +173,7 @@ Image knobWear(float d, juce::uint32 variant, float use)
     if (auto it = cache.find(ck); it != cache.end()) return it->second;
     Rng rv(variant * 2654435761u + 0x51EDu);
     float size = d + 30.0f;
-    Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
+    Image img = swtd::picture(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(SCALE));
     const float R = d * 0.5f, cx = size * 0.5f, cy = size * 0.5f + 0.025f * d, rc = 0.365f * d;
@@ -274,7 +275,7 @@ Image knobWear(float d, juce::uint32 variant, float use)
  * (fine swirls, as polish leaves them); dust, denser toward the bottom and the corners; a little lint */
 Image grime(int w, int h, float scale, juce::uint32 seed, const std::vector<UseSpot> &spots)
 {
-    Image img(Image::ARGB, (int)((float)w * scale), (int)((float)h * scale), true);
+    Image img = swtd::picture(Image::ARGB, (int)((float)w * scale), (int)((float)h * scale), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     Rng r(seed);
@@ -315,7 +316,7 @@ void dustSpecks(juce::Graphics &g, juce::Rectangle<float> rc, int n, juce::uint3
 Image light(int w, int h, float scale)
 {
     /* (facelift 12.12.2026: no beam, no motes over the panel - the lamp is a sheen in the paint, see lacquer) */
-    return Image(Image::ARGB, std::max(1, (int)((float)w * scale)), std::max(1, (int)((float)h * scale)), true);
+    return swtd::picture(Image::ARGB, std::max(1, (int)((float)w * scale)), std::max(1, (int)((float)h * scale)), true);
 }
 
 /* chrome: bright and dark bands, as a polished strip mirrors the sky and the floor */
@@ -410,7 +411,7 @@ static const Image &roomReflection()
                 v[(size_t)(j * W + i)] = a / 5.0f;
             }
     }
-    roomCache = new Image(Image::ARGB, W, H, true);
+    roomCache = new Image(swtd::picture(Image::ARGB, W, H, true));
     Image::BitmapData bd(*roomCache, Image::BitmapData::writeOnly);
     for (int j = 0; j < H; j++)
         for (int i = 0; i < W; i++)
