@@ -12,6 +12,7 @@
 #include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "../common/SwtdPicture.h"
 
 namespace fk_ui {
 
@@ -33,6 +34,26 @@ struct UiResources {
 };
 
 class Panel;
+
+/* a drawing that never changes, kept as a picture at the screen's size */
+struct Kept {
+    template <class F> void draw(juce::Graphics &g, juce::Rectangle<float> r, F &&paint)
+    {
+        const float sc = juce::jlimit(0.25f, 8.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int w = juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), h = juce::jmax(1, (int)std::ceil(r.getHeight() * sc));
+        if (img.getWidth() != w || img.getHeight() != h || std::abs(made - sc) > 0.0005f) {
+            made = sc;
+            img = swtd::picture(juce::Image::ARGB, w, h, true);
+            juce::Graphics q(img);
+            q.addTransform(juce::AffineTransform::translation(-r.getX(), -r.getY()).scaled(sc));
+            paint(q);
+        }
+        g.setOpacity(1.0f);
+        g.drawImageTransformed(img, juce::AffineTransform::scale(1.0f / sc).translated(r.getX(), r.getY()));
+    }
+    juce::Image img;
+    float made = 0;
+};
 
 /* a control bound to a parameter: the host's menu on a right click (MIDI learn, automation) */
 class Control : public juce::Component
@@ -94,6 +115,7 @@ public:
     void step(int by);                       /* to the next position the bank has */
     void clickAt(juce::Point<float> p);      /* a click: on a number, to it; elsewhere nothing */
     static float angleOf(int pos);
+    int shown = -1;
 private:
     int dragFrom = 0, dragSteps = 0;
     bool dragged = false;
@@ -113,6 +135,8 @@ public:
     /* (a click counts on the key itself, not on the room for its shadow: that lies over the next key) */
     bool hitTest(int x, int y) override { return getLocalBounds().reduced((int)PAD - 2).contains(x, y); }
     bool isLit() const;
+    juce::String look() const;               /* what it shows: painted again only when that changed */
+    juce::String shown;
     Kind kind;
     juce::Colour lamp;
     int radioValue;
@@ -148,6 +172,7 @@ public:
     bool kitt = false;         /* the car scanner: sweeps at its own pace, whatever plays */
 private:
     Panel &panel;
+    Kept housing, lens;
     float pos = 0.0f, dir = 1.0f;
 };
 
@@ -171,6 +196,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    juce::String look() const;
 private:
     Panel &panel;
     int lfo;
@@ -230,6 +256,8 @@ public:
     static constexpr int W = 1600, H = 1290;
     static constexpr float MOD_Y = 1068.0f, MOD_H = 200.0f;   /* the LFO band, under the console */
     static const juce::Colour RED, AMBER, CHROME, LABEL;
+    juce::StringArray seen;                  /* what the display, the windows and the small lamps showed last */
+    float modSeen[FK_NP + 1] = {};
     static std::vector<szoom::Section> zoomSections();   /* (the section zoom: the console's three parts) */
 private:
     void timerCallback() override;
@@ -241,7 +269,6 @@ private:
     Meters meters{ *this };
     ProcLamps procLamps{ *this };
     std::vector<std::unique_ptr<LfoView>> lfoViews;
-    std::array<bool, FK_NP + 1> modWas{};
     Grime grime;
     Light light;
     juce::Image face, console, tag;
@@ -273,5 +300,6 @@ private:
     swtd::Tips tips { this, "fikh-st", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "fikh-st" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FkEditor)
 };
